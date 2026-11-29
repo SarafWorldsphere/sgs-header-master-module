@@ -1,0 +1,533 @@
+.dashboard {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  color: #eef2ff;
+}
+
+.pageHeading {
+  margin: 0 0 22px;
+  animation: riseIn 360ms ease both;
+}
+
+.eyebrow,
+.panelEyebrow {
+  color: #9da9c5;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+.pageHeading h2 {
+  margin-top: 6px;
+  color: #f8fafc;
+  font-size: clamp(23px, 2.4vw, 29px);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.description {
+  margin-top: 7px;
+  color: #aab6d0;
+  font-size: 13px;
+}
+
+.errorBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 13px 15px;
+  border: 1px solid rgba(251, 113, 133, 0.34);
+  border-radius: 12px;
+  background: rgba(159, 18, 57, 0.16);
+  color: #fecdd3;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.errorBanner svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.metricCard {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  min-height: 98px;
+  padding: 17px;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 14px;
+  background: linear-gradient(140deg, rgba(28, 38, 72, 0.96), rgba(19, 27, 52, 0.96));
+  box-shadow: 0 7px 20px rgba(2, 6, 23, 0.16);
+  animation: riseIn 420ms ease both;
+  transition:
+    border-color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.metricCard:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.metricCard:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.metricCard:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.metricCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(129, 140, 248, 0.4);
+  box-shadow: 0 11px 26px rgba(2, 6, 23, 0.25);
+}
+
+.metricIcon {
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid rgba(129, 140, 248, 0.22);
+  border-radius: 12px;
+  background: rgba(99, 102, 241, 0.14);
+  color: #a5b4fc;
+}
+
+.metricContent {
+  min-width: 0;
+}
+
+.metricContent p {
+  overflow: hidden;
+  color: #aab6d0;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+
+.metricContent strong {
+  display: block;
+  overflow: hidden;
+  margin-top: 4px;
+  color: #f8fafc;
+  font-size: clamp(20px, 2vw, 25px);
+  font-weight: 730;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analysisStack {
+  display: grid;
+  gap: 17px;
+}
+
+.panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 15px;
+  background: rgba(19, 27, 52, 0.88);
+  box-shadow: 0 9px 24px rgba(2, 6, 23, 0.16);
+  animation: riseIn 450ms ease both;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.panelHeader h3 {
+  margin-top: 5px;
+  color: #f1f5f9;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+}
+
+.donutLayout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 7vw, 80px);
+  min-height: 230px;
+}
+
+.donutChart {
+  width: min(100%, 300px);
+  height: 230px;
+}
+
+.donutLegend {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 260px);
+}
+
+.legendItem {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.legendItem strong {
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.legendDot,
+.chartLegend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.filter {
+  display: grid;
+  gap: 5px;
+  color: #9eabc5;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.filter select {
+  height: 34px;
+  min-width: 116px;
+  padding: 0 28px 0 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  outline: none;
+  background: #1b2546;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 11px;
+}
+
+.filter select:focus-visible {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.17);
+}
+
+.filter select:disabled {
+  color: #7885a1;
+  cursor: not-allowed;
+}
+
+.disabledFilter select {
+  min-width: 130px;
+}
+
+.emptyChart {
+  display: grid;
+  min-height: 250px;
+  place-items: center;
+  border: 1px dashed rgba(148, 163, 184, 0.16);
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 720px;
+  min-height: 70px;
+  padding: 16px;
+  color: #9eabc5;
+  text-align: center;
+}
+
+.emptyState svg {
+  flex: 0 0 auto;
+  color: #818cf8;
+}
+
+.emptyState p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.classChart {
+  width: 100%;
+  height: 305px;
+}
+
+.chartNote {
+  margin-top: 2px;
+  color: #9eabc5;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.chartLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 11px;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+.chartLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.passDot {
+  background: #34d399;
+}
+
+.failDot {
+  background: #fb7185;
+}
+
+.averageDot {
+  background: #818cf8;
+}
+
+.tooltip {
+  min-width: 110px;
+  padding: 9px 11px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 9px;
+  background: #111a32;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  color: #f8fafc;
+  font-size: 11px;
+}
+
+.tooltip strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #dbeafe;
+}
+
+.tooltip p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  color: #cbd5e1;
+}
+
+.tooltip p span {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+}
+
+.alertItem {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  border: 1px solid rgba(129, 140, 248, 0.2);
+  border-radius: 11px;
+  background: rgba(79, 70, 229, 0.09);
+}
+
+.alertIcon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(129, 140, 248, 0.16);
+  color: #a5b4fc;
+}
+
+.alertText {
+  flex: 1;
+  min-width: 0;
+}
+
+.alertText strong {
+  color: #eef2ff;
+  font-size: 13px;
+}
+
+.alertText p {
+  margin-top: 3px;
+  color: #aab6d0;
+  font-size: 11px;
+}
+
+.alertLink {
+  flex: 0 0 auto;
+  color: #c7d2fe;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.alertLink:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1120px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .pageHeading {
+    margin-bottom: 17px;
+  }
+
+  .metrics {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .metricCard {
+    gap: 9px;
+    min-height: 82px;
+    padding: 12px 10px;
+    border-radius: 12px;
+  }
+
+  .metricIcon {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .metricIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .metricContent p {
+    font-size: 10px;
+  }
+
+  .metricContent strong {
+    font-size: 19px;
+  }
+
+  .analysisStack {
+    gap: 12px;
+  }
+
+  .panel {
+    padding: 15px;
+    border-radius: 13px;
+  }
+
+  .panelHeader {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .panelHeader h3 {
+    font-size: 15px;
+  }
+
+  .filters {
+    width: 100%;
+  }
+
+  .filter {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .filter select,
+  .disabledFilter select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .donutLayout {
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 0 8px;
+  }
+
+  .donutChart {
+    height: 210px;
+  }
+
+  .donutLegend {
+    width: min(100%, 260px);
+    gap: 10px;
+  }
+
+  .classChart {
+    height: 275px;
+  }
+
+  .emptyChart {
+    min-height: 210px;
+  }
+
+  .alertItem {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .alertLink {
+    margin-left: 51px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pageHeading,
+  .metricCard,
+  .panel {
+    animation: none;
+  }
+
+  .metricCard {
+    transition: none;
+  }
+}

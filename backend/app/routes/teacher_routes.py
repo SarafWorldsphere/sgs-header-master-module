@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.database import get_db
+from saraswati_tenant.context import current_school
 
 router = APIRouter()
 
@@ -14,13 +15,17 @@ def get_teacher_subjects(db: Session = Depends(get_db)):
     query = """
         SELECT DISTINCT TRIM(subject_name) AS subject_name
         FROM public.subject_master
-        WHERE record_status = 'Active'
+        WHERE tenant_id = :tenant_id
+          AND record_status = 'Active'
           AND subject_name IS NOT NULL
           AND TRIM(subject_name) <> ''
         ORDER BY subject_name;
     """
 
-    result = db.execute(text(query)).mappings().all()
+    result = db.execute(
+        text(query),
+        {"tenant_id": current_school().tenant_id},
+    ).mappings().all()
     return [dict(row) for row in result]
 
 
@@ -101,7 +106,8 @@ def get_teachers(
               AND m.is_active = TRUE
         ) a ON TRUE
 
-        WHERE t.is_active = TRUE
+        WHERE t.tenant_id = :tenant_id
+          AND t.is_active = TRUE
 
           AND (
               :teacher_type = 'all'
@@ -135,6 +141,7 @@ def get_teachers(
     result = db.execute(
         text(query),
         {
+            "tenant_id": current_school().tenant_id,
             "teacher_type": teacher_type,
             "subject": subject.strip() if subject else None,
         },

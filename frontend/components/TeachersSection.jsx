@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 
 export default function TeachersSection({
   teachers = [],
+  totalCount,
+  isSearchActive = false,
   fetchTeachers,
   fetchSubjects,
 }) {
@@ -104,6 +106,15 @@ export default function TeachersSection({
       visibleIds.has(String(teacher.teacher_id))
     );
   }, [filteredTeachers, teachers]);
+  const teacherCount =
+    teacherType === "all" &&
+    !selectedSubject &&
+    !isSearchActive &&
+    totalCount !== null &&
+    totalCount !== undefined &&
+    Number.isFinite(Number(totalCount))
+      ? Number(totalCount)
+      : displayedTeachers.length;
 
   const handleTeacherTypeChange = (event) => {
     setTeacherType(event.target.value);
@@ -158,7 +169,7 @@ export default function TeachersSection({
 
         <div className="teachers-count">
           <strong>
-            {filterLoading ? "..." : displayedTeachers.length}
+            {filterLoading ? "..." : teacherCount}
           </strong>
           <span>Teachers</span>
         </div>

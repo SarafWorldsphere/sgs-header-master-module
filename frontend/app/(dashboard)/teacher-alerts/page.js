@@ -2,7 +2,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   RefreshCw,
   CheckCircle,
@@ -11,16 +10,11 @@ import {
   Inbox,
 } from "lucide-react";
 
-import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
+import { useDashboard } from "@/components/DashboardContext";
 import styles from "./page.module.css";
 
 export default function TeacherAlertsPage() {
-  const router = useRouter();
-
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [searchText, setSearchText] = useState("");
-  const [language, setLanguage] = useState("English");
+  const { searchText } = useDashboard();
 
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -180,41 +174,9 @@ export default function TeacherAlertsPage() {
     });
   };
 
-  // Sidebar navigation
-  const handleSidebarNavigation = (tab) => {
-    if (tab === "teacherAlerts") return;
-
-    router.push("/");
-  };
-
   return (
-    <div className="layout">
-
-      {/* Sidebar */}
-      <Sidebar
-        activeTab="teacherAlerts"
-        setActiveTab={handleSidebarNavigation}
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
-
-      <div className="main-content">
-
-        {/* Topbar */}
-        <Topbar
-          headmaster={null}
-          searchText={searchText}
-          setSearchText={setSearchText}
-          notificationCount={0}
-          language={language}
-          setLanguage={setLanguage}
-          onOpenAI={() => {}}
-          onOpenNotifications={() => router.push("/")}
-          sidebarOpen={sidebarOpen}
-          setSidebarOpen={setSidebarOpen}
-        />
-
-        <main className={styles.container}>
+    <>
+      <main className={styles.container}>
 
           {/* Page Header */}
           <div className={styles.header}>
@@ -427,8 +389,6 @@ export default function TeacherAlertsPage() {
 
           </section>
         </main>
-      </div>
-
       {/* Close Confirmation Modal */}
       {closeAlertId !== null && (
         <div className={styles.modalOverlay}>
@@ -484,6 +444,6 @@ export default function TeacherAlertsPage() {
         </div>
       )}
 
-    </div>
+    </>
   );
 }

@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import api from "@/services/api";
 
 export default function StudentsSection({
   students = [],
+  totalCount,
   searchText = "",
   loaded = false,
 }) {
@@ -25,16 +27,8 @@ useEffect(() => {
     try {
       setClassesLoading(true);
 
-      const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-      const response = await fetch(`${apiBaseUrl}/students/classes`);
-
-      if (!response.ok) {
-        throw new Error(`Failed to load classes: ${response.status}`);
-      }
-
-      const data = await response.json();
-      setClassMaster(Array.isArray(data) ? data : []);
+      const response = await api.get("/students/classes");
+      setClassMaster(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error("Error loading class master:", error);
       setClassMaster([]);
@@ -85,7 +79,6 @@ useEffect(() => {
     try {
       setStudentsLoading(true);
 
-      const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
       const params = new URLSearchParams();
 
       if (selectedClass) {
@@ -96,18 +89,12 @@ useEffect(() => {
         params.set("section", selectedSection);
       }
 
-      const response = await fetch(
-        `${apiBaseUrl}/students/?${params.toString()}`
-      );
-
-      if (!response.ok) {
-        throw new Error(`Students API failed: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const response = await api.get(`/students/?${params.toString()}`);
 
       if (!cancelled) {
-        setFilteredApiStudents(Array.isArray(data) ? data : []);
+        setFilteredApiStudents(
+          Array.isArray(response.data) ? response.data : []
+        );
       }
     } catch (error) {
       console.error("Filtered Students API Error:", error);
@@ -139,6 +126,15 @@ const filteredStudents = useMemo(() => {
     return matchesSearch;
   });
 }, [filteredApiStudents, searchText]);
+  const studentCount =
+    !selectedClass &&
+    !selectedSection &&
+    !searchText.trim() &&
+    totalCount !== null &&
+    totalCount !== undefined &&
+    Number.isFinite(Number(totalCount))
+      ? Number(totalCount)
+      : filteredStudents.length;
   // ===================== VIEW STUDENT =====================
   const handleViewStudent = async (studentId) => {
     console.log("VIEW CLICKED:", studentId);
@@ -148,36 +144,14 @@ const filteredStudents = useMemo(() => {
       setSelectedStudent(null);
       setShowView(true);
 
-      const apiBaseUrl =
-        process.env.NEXT_PUBLIC_API_BASE_URL;
-
-      console.log("API BASE URL:", apiBaseUrl);
-
-      const url = `${apiBaseUrl}/students/${studentId}`;
-
-      console.log("VIEW API URL:", url);
-
-      const response = await fetch(url);
+      const response = await api.get(`/students/${studentId}`);
 
       console.log(
         "VIEW API STATUS:",
         response.status
       );
 
-      if (!response.ok) {
-        const errorText = await response.text();
-
-        console.error(
-          "VIEW API ERROR RESPONSE:",
-          errorText
-        );
-
-        throw new Error(
-          `Failed to fetch student details: ${response.status}`
-        );
-      }
-
-      const data = await response.json();
+      const data = response.data;
 
       console.log("VIEW API DATA:", data);
 
@@ -303,10 +277,10 @@ const filteredStudents = useMemo(() => {
         {/* STUDENT COUNT */}
         <div className="students-count">
           <span className="count-number">
-            {filteredStudents.length}
+            {studentCount}
           </span>
           <span>
-            {filteredStudents.length === 1
+            {studentCount === 1
               ? "Student"
               : "Students"}
           </span>

@@ -1,17 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
+import { useDashboard } from "@/components/DashboardContext";
 import styles from "./page.module.css";
 
 export default function CoveragePage() {
-  const router = useRouter();
-
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [searchText, setSearchText] = useState("");
-  const [language, setLanguage] = useState("English");
+  const { searchText } = useDashboard();
 
   const [coverage, setCoverage] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -167,11 +161,6 @@ export default function CoveragePage() {
     );
   });
 
-  const handleSidebarNavigation = (tab) => {
-    if (tab === "coverage") return;
-    router.push("/");
-  };
-
   const closePopup = () => {
     setSelectedDetail(null);
     setDetailError("");
@@ -190,29 +179,8 @@ export default function CoveragePage() {
   };
 
   return (
-    <div className="layout">
-      <Sidebar
-        activeTab="coverage"
-        setActiveTab={handleSidebarNavigation}
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
-
-      <div className="main-content">
-        <Topbar
-          headmaster={null}
-          searchText={searchText}
-          setSearchText={setSearchText}
-          notificationCount={0}
-          language={language}
-          setLanguage={setLanguage}
-          onOpenAI={() => {}}
-          onOpenNotifications={() => router.push("/")}
-          sidebarOpen={sidebarOpen}
-          setSidebarOpen={setSidebarOpen}
-        />
-
-        <main className={styles.container}>
+    <>
+      <main className={styles.container}>
           <div className={styles.header}>
             <div>
               <h1>Syllabus Coverage</h1>
@@ -382,8 +350,6 @@ export default function CoveragePage() {
             <span><i className={styles.redDot} /> Critical</span>
           </div>
         </main>
-      </div>
-
       {/* TEACHER DETAILS POPUP */}
       {(detailLoading || detailError || selectedDetail) && (
         <div
@@ -506,6 +472,6 @@ export default function CoveragePage() {
           </section>
         </div>
       )}
-    </div>
+    </>
   );
 }

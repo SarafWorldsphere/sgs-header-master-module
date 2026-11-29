@@ -1,11 +1,7 @@
 "use client";
 
-import {
-  Shield,
-  Bell,
-  Bot,
-  Menu,
-} from "lucide-react";
+import { Bell, Bot, Menu } from "lucide-react";
+import styles from "./Topbar.module.css";
 
 export default function Topbar({
   headmaster,
@@ -16,73 +12,52 @@ export default function Topbar({
   setSidebarOpen,
 }) {
   return (
-    <div className="topbar">
-      {/* Mobile Menu */}
+    <header className={styles.topbar}>
       <button
-        className="mobile-menu-btn"
-        onClick={() => setSidebarOpen(!sidebarOpen)}
+        className={styles.mobileMenu}
+        onClick={() => setSidebarOpen((open) => !open)}
         type="button"
-        aria-label="Open menu"
+        aria-label={sidebarOpen ? "Close menu" : "Open menu"}
+        aria-expanded={sidebarOpen}
       >
-        <Menu size={24} />
+        <Menu size={21} />
       </button>
 
-      {/* Profile */}
-      <div className="profile-card">
-        <Shield size={22} />
-
-        <div className="profile-content">
-          <h3>
-            Welcome {headmaster?.name || "Headmaster"}
-          </h3>
-
-          <p>
-            {headmaster?.role || "Headmaster Access"}
-          </p>
+      <div className={styles.profile}>
+        <div className={styles.profileContent}>
+          <h1>Welcome Headmaster</h1>
         </div>
       </div>
 
-      {/* Right Controls */}
-      <div className="topbar-right">
-        {/* AI Tools */}
+      <div className={styles.actions}>
         <button
-          className="ai-btn"
+          className={styles.aiButton}
           onClick={onOpenAI}
           type="button"
+          aria-label="Open AI Tools"
         >
           <Bot size={18} />
           <span>AI Tools</span>
         </button>
 
-        {/* Notifications */}
-        <div className="notification-bell">
-          <button
-            type="button"
-            onClick={onOpenNotifications}
-            aria-label="Notifications"
-          >
-            <Bell size={18} />
-
-            {notificationCount > 0 && (
-              <span className="notification-badge">
-                {notificationCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* School Logo */}
-        <div className="brand">
-          <div className="brand-logo">
-            <img
-              src="/headmaster/swais-logo.jpeg"
-              alt="School Logo"
-              width="50"
-              height="50"
-            />
-          </div>
-        </div>
+        <button
+          className={styles.notifications}
+          type="button"
+          onClick={onOpenNotifications}
+          aria-label={
+            notificationCount > 0
+              ? `Notifications, ${notificationCount} unread`
+              : "Notifications"
+          }
+        >
+          <Bell size={18} />
+          {notificationCount > 0 && (
+            <span className={styles.badge}>
+              {notificationCount > 99 ? "99+" : notificationCount}
+            </span>
+          )}
+        </button>
       </div>
-    </div>
+    </header>
   );
 }
