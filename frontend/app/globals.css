@@ -32,13 +32,19 @@ body {
 
 .layout {
   display: flex;
-  min-height: 100vh;
+  width: 100%;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .main-content {
   flex: 1;
-  padding: 28px;
+  height: 100vh;
+  min-height: 0;
+  padding: 0 28px 28px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-width: 0;
 }
 
@@ -96,9 +102,12 @@ body {
 
 .school-logo,
 .brand-logo {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  width: 64px;
+  height: 64px;
+  max-width: 100%;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 30%;
 }
 
 .brand-box h2 {
@@ -154,28 +163,33 @@ body {
    ========================================================= */
 
 .topbar {
+  position: relative;
+  z-index: 2;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  gap: 20px;
   width: 100%;
+  min-height: 76px;
+  padding: 12px 24px;
   margin-bottom: 22px;
+  background: linear-gradient(110deg, #24234f 0%, #29285c 55%, #30306b 100%);
+  border: 1px solid rgba(99, 102, 241, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
 }
 
 .profile-card,
 .profile-box {
-  height: 56px;
+  height: auto;
   min-width: 0;
   width: auto;
-  min-width: 240px;
-  padding: 0 15px;
+  padding: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 15px;
   overflow: hidden;
+  flex: 1;
 }
 
 .profile-content {
@@ -254,18 +268,37 @@ body {
   flex-wrap: nowrap;
 }
 
+.ai-btn,
 .notification-bell {
-  width: 42px;
   height: 42px;
   border-radius: 12px;
   display: flex;
-  justify-content: center;
   align-items: center;
   position: relative;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #fff;
   flex-shrink: 0;
+}
+
+.ai-btn {
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  background: #2563eb;
+  border-color: #3b82f6;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-btn:hover {
+  background: #1d4ed8;
+}
+
+.notification-bell {
+  width: 44px;
+  justify-content: center;
 }
 
 .notification-bell button {
@@ -285,8 +318,8 @@ body {
 
 .notification-badge {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: -5px;
+  right: -5px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -513,215 +546,7 @@ tbody tr:last-child td {
 
 
 /* =========================================================
-   13. PROGRESS SCREEN - COMMON
-   ========================================================= */
-.progress-subtitle {
-  margin: 18px 0;
-  color: #ffffff;
-}
-
-.progress-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 22px;
-  color: rgba(255, 255, 255, 0.75);
-  font-weight: 600;
-}
-
-.progress-breadcrumb button {
-  border: none;
-  background: transparent;
-  color: #60a5fa;
-  cursor: pointer;
-  font-weight: 700;
-}
-/* =========================================================
-   14. PROGRESS SCREEN - CLASS CARDS
-   ========================================================= */
-
-.progress-class-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 18px;
-}
-
-.progress-class-card {
-  padding: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(
-    135deg,
-    #0f172a 0%,
-    #1e1b4b 50%,
-    #0f172a 100%
-  );
-  border-radius: 20px;
-  font-size: 20px;
-  font-weight: 800;
-  color: #ffffff;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
-  transition: all 0.25s ease;
-}
-
-.progress-class-card:hover {
-  color: #ffffff;
-  background: linear-gradient(
-    135deg,
-    #1e293b 0%,
-    #312e81 50%,
-    #1e293b 100%
-  );
-  transform: translateY(-2px);
-}
-
-.progress-class-name,
-.progress-class-count {
-  color: #ffffff;
-}
-
-.progress-class-card.active-progress-class-card {
-  background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
-  color: #ffffff !important;
-  border-color: #2563eb !important;
-  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
-}
-
-.progress-class-card.active-progress-class-card:hover {
-  color: #ffffff !important;
-}
-
-.progress-class-card.active-progress-class-card .progress-class-name,
-.progress-class-card.active-progress-class-card .progress-class-count {
-  color: #ffffff !important;
-}
-
-button.progress-class-card.active-progress-class-card {
-  background: #2563eb !important;
-  color: #ffffff !important;
-  border: 1px solid #2563eb !important;
-}
-
-button.progress-class-card.active-progress-class-card .progress-class-name,
-button.progress-class-card.active-progress-class-card .progress-class-count {
-  color: #ffffff !important;
-}
-
-
-/* =========================================================
-   15. PROGRESS SCREEN - STUDENT CARDS
-   ========================================================= */
-
-.progress-student-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 18px;
-}
-
-.progress-student-card-small {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 18px;
-  padding: 20px;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-}
-
-.progress-student-card-small h3 {
-  margin: 0 0 6px;
-  font-size: 19px;
-  color: #0f172a;
-}
-
-.progress-student-card-small p {
-  margin: 0;
-  color: #64748b;
-}
-
-.progress-student-card-small button,
-.progress-back-btn {
-  padding: 10px 16px;
-  border: none;
-  border-radius: 12px;
-  background: #2563eb;
-  color: white;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.progress-back-btn {
-  margin-bottom: 18px;
-}
-
-
-/* =========================================================
-   16. PROGRESS SCREEN - SUMMARY & TABLE
-   ========================================================= */
-.progress-summary-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin: 20px 0;
-}
-
-.progress-summary-card {
-  border: none;
-  border-radius: 16px;
-  padding: 18px;
-  color: #ffffff;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.15);
-}
-
-/* Student */
-.progress-summary-card:nth-child(1) {
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
-}
-
-/* Overall Performance */
-.progress-summary-card:nth-child(2) {
-  background: linear-gradient(135deg, #10b981, #059669);
-}
-
-/* Best Subject */
-.progress-summary-card:nth-child(3) {
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-}
-
-/* Exams Taken */
-.progress-summary-card:nth-child(4) {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-}
-
-.progress-summary-card span {
-  display: block;
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-
-.progress-summary-card strong {
-  font-size: 18px;
-  color: #ffffff;
-}
-
-.progress-summary-card span {
-  display: block;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-
-.progress-summary-card strong {
-  font-size: 18px;
-  color: #ffffff;
-}
-
-
-/* =========================================================
-   17. BOTTOM GRID, ERROR & LOADING STATES
+   BOTTOM GRID, ERROR & LOADING STATES
    ========================================================= */
 
 .bottom-grid {
@@ -772,21 +597,6 @@ button.progress-class-card.active-progress-class-card .progress-class-count {
   .bottom-grid,
   .student-grid {
     grid-template-columns: 1fr;
-  }
-
-  .progress-summary-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 600px) {
-  .progress-summary-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .progress-student-card-small {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 
@@ -1136,7 +946,7 @@ button.progress-class-card.active-progress-class-card .progress-class-count {
     max-width: 100%;
     min-width: 0;
     margin-left: 0;
-    padding: 16px;
+    padding: 0 16px 16px;
     box-sizing: border-box;
     overflow-x: hidden;
   }
@@ -1531,130 +1341,82 @@ button.progress-class-card.active-progress-class-card .progress-class-count {
 
 @media (max-width: 900px) {
   .topbar {
-    display: grid !important;
-    grid-template-columns: 44px minmax(0, 1fr) 44px !important;
-    grid-template-rows: auto auto auto !important;
-    gap: 10px !important;
-    width: 100% !important;
-    margin-bottom: 18px !important;
+    display: flex;
+    gap: 12px;
+    min-height: 68px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
   }
 
   .mobile-menu-btn {
-    grid-column: 1 !important;
-    grid-row: 1 !important;
-    width: 44px !important;
-    height: 44px !important;
+    width: 42px;
+    height: 42px;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    border: none !important;
-    border-radius: 12px !important;
-    background: rgba(255, 255, 255, 0.08) !important;
-    color: #ffffff !important;
-    cursor: pointer !important;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .mobile-menu-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
   }
 
   .profile-card {
-    grid-column: 2 !important;
-    grid-row: 1 !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    height: 50px !important;
-    padding: 7px 12px !important;
-    border-radius: 14px !important;
+    flex: 1;
+    min-width: 0;
   }
 
   .profile-card h3 {
-    font-size: 15px !important;
+    font-size: 14px;
   }
 
   .profile-card p {
-    font-size: 11px !important;
-  }
-
-  .brand {
-    grid-column: 3 !important;
-    grid-row: 1 !important;
-    width: 44px !important;
-    height: 44px !important;
-  }
-
-  .brand-logo,
-  .brand-logo img {
-    width: 44px !important;
-    height: 44px !important;
-  }
-
-  .topbar-left {
-    grid-column: 1 / -1 !important;
-    grid-row: 2 !important;
-    width: 100% !important;
-    min-width: 0 !important;
-  }
-
-  .search-box {
-    width: 100% !important;
-    height: 48px !important;
-    padding: 0 10px !important;
-    border-radius: 14px !important;
-  }
-
-  .search-input {
-    min-width: 0 !important;
-    font-size: 13px !important;
-  }
-
-  .search-actions {
-    gap: 5px !important;
-  }
-
-  .speak-btn,
-  .mic-btn {
-    width: 34px !important;
-    height: 34px !important;
-    border-radius: 9px !important;
+    font-size: 11px;
   }
 
   .topbar-right {
-    grid-column: 1 / -1 !important;
-    grid-row: 3 !important;
-    width: 100% !important;
-    min-width: 0 !important;
     display: flex !important;
     align-items: center !important;
-    justify-content: flex-start !important;
+    justify-content: flex-end;
     gap: 8px !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: nowrap;
   }
 
   .ai-btn {
-    flex: 1 !important;
-    min-width: 0 !important;
-    height: 40px !important;
-    margin: 0 !important;
-    border-radius: 11px !important;
-  }
-
-  .language-wrapper {
-    flex: 1 !important;
-    min-width: 0 !important;
-    margin: 0 !important;
-  }
-
-  .language-btn {
-    width: 100% !important;
-    min-width: 0 !important;
-    height: 40px !important;
-    padding: 0 10px !important;
-    border-radius: 11px !important;
+    height: 40px;
+    padding: 0 10px;
+    font-size: 12px;
   }
 
   .notification-bell {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    flex: 0 0 40px !important;
-    border-radius: 11px !important;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .profile-card > svg {
+    display: none;
+  }
+
+  .profile-card h3 {
+    font-size: 12px;
+  }
+
+  .ai-btn {
+    gap: 5px;
+    padding: 0 8px;
   }
 }
 

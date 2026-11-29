@@ -6,20 +6,11 @@ export async function translateActiveTab({
   originalTeachers,
   setTeachers,
 
-  originalProgressData,
-  setProgressData,
-
   originalNotifications,
   setNotifications,
 
   originalFunctionsData,
   setFunctionsData,
-
-  originalToursData,
-  setToursData,
-
-  originalClassTeachers,
-  setClassTeachers,
 }) {
 
   // ================= ENGLISH =================
@@ -28,20 +19,11 @@ export async function translateActiveTab({
     if (activeTab === "teachers")
       return setTeachers(originalTeachers);
 
-    if (activeTab === "progress")
-      return setProgressData(originalProgressData);
-
     if (activeTab === "notifications")
       return setNotifications(originalNotifications);
 
     if (activeTab === "functions")
       return setFunctionsData(originalFunctionsData);
-
-    if (activeTab === "tours")
-      return setToursData(originalToursData);
-
-    if (activeTab === "classTeachers")
-      return setClassTeachers(originalClassTeachers);
 
     return;
   }
@@ -64,25 +46,6 @@ export async function translateActiveTab({
       );
 
       setTeachers(data);
-      return;
-    }
-
-    // ================= PROGRESS =================
-    if (activeTab === "progress" && originalProgressData.length > 0) {
-
-      let data = await bulkTranslate(
-        originalProgressData,
-        "subject_name",
-        language
-      );
-
-      data = await bulkTranslate(
-        data,
-        "remarks",
-        language
-      );
-
-      setProgressData(data);
       return;
     }
 
@@ -122,40 +85,6 @@ export async function translateActiveTab({
 
       setFunctionsData(data);
       return;
-    }
-
-    // ================= TOURS =================
-    if (activeTab === "tours" && originalToursData.length > 0) {
-
-      let data = await bulkTranslate(
-        originalToursData,
-        "tour_name",
-        language
-      );
-
-      data = await bulkTranslate(
-        data,
-        "destination",
-        language
-      );
-
-      setToursData(data);
-      return;
-    }
-
-    // ================= CLASS TEACHERS =================
-    if (
-      activeTab === "classTeachers" &&
-      originalClassTeachers.length > 0
-    ) {
-
-      const data = await bulkTranslate(
-        originalClassTeachers,
-        "teacher_name",
-        language
-      );
-
-      setClassTeachers(data);
     }
 
   } catch (error) {

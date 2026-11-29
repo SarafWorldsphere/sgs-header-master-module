@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
 from app.database import get_db
-from app.utils.auth_helper import resolve_logged_in_headmaster
+from saraswati_tenant.context import current_school
 
 router = APIRouter()
 
@@ -12,25 +12,45 @@ DASHBOARD_QUERY = """
 WITH
 summary AS (
     SELECT
-       (
-    SELECT COUNT(*)
-    FROM student_master
-    WHERE record_status = 'Active'
-      AND full_name IS NOT NULL
-      AND full_name != ''
-) AS total_students,
-        (SELECT COUNT(*) FROM teacher_master WHERE is_active = TRUE) AS total_teachers,
-        (SELECT COUNT(*) FROM class_master WHERE record_status = 'Active') AS total_classes,
-        (SELECT ROUND(AVG(marks_obtained), 2)
-         FROM student_marks
-         WHERE record_status = 'Active') AS average_marks,
+        (
+            SELECT COUNT(*)
+            FROM student_master s
+            WHERE s.tenant_id = :tenant_id
+        ) AS total_students,
+        (
+            SELECT COUNT(*)
+            FROM teacher_master t
+            WHERE t.tenant_id = :tenant_id
+        ) AS total_teachers,
+        (
+            SELECT COUNT(*)
+            FROM class_master c
+            WHERE c.tenant_id = :tenant_id
+              AND c.record_status = 'Active'
+        ) AS total_classes,
+        (
+            SELECT ROUND(AVG(m.marks_obtained), 2)
+            FROM student_marks m
+            WHERE m.tenant_id = :tenant_id
+              AND m.record_status = 'Active'
+              AND m.marks_obtained IS NOT NULL
+              AND m.max_marks IS NOT NULL
+              AND m.max_marks > 0
+        ) AS average_marks,
         (SELECT ROUND(
-            (SUM(CASE WHEN marks_obtained >= 33 THEN 1 ELSE 0 END)::numeric /
-             NULLIF(COUNT(*), 0)) * 100,
+            (
+                COUNT(*) FILTER (
+                    WHERE (m.marks_obtained::numeric / NULLIF(m.max_marks, 0)) * 100 >= 35
+                )::numeric / NULLIF(COUNT(*), 0)
+            ) * 100,
             2
         )
-         FROM student_marks
-         WHERE record_status = 'Active') AS pass_percentage
+         FROM student_marks m
+         WHERE m.tenant_id = :tenant_id
+           AND m.record_status = 'Active'
+           AND m.marks_obtained IS NOT NULL
+           AND m.max_marks IS NOT NULL
+           AND m.max_marks > 0) AS pass_percentage
 ),
 performance AS (
     SELECT COALESCE(json_agg(t), '[]'::json) AS data
@@ -39,51 +59,92 @@ performance AS (
             c.class_name,
             c.section_name,
             ROUND(
-                AVG((m.marks_obtained / NULLIF(m.max_marks, 0)) * 100),
+                AVG((m.marks_obtained::numeric / NULLIF(m.max_marks, 0)) * 100),
                 2
-            ) AS percentage
+            ) AS percentage,
+            ROUND(
+                (
+                    COUNT(*) FILTER (
+                        WHERE (m.marks_obtained::numeric / NULLIF(m.max_marks, 0)) * 100 >= 35
+                    )::numeric / NULLIF(COUNT(*), 0)
+                ) * 100,
+                2
+            ) AS pass_percentage,
+            ROUND(
+                (
+                    COUNT(*) FILTER (
+                        WHERE (m.marks_obtained::numeric / NULLIF(m.max_marks, 0)) * 100 < 35
+                    )::numeric / NULLIF(COUNT(*), 0)
+                ) * 100,
+                2
+            ) AS fail_percentage
         FROM student_marks m
-        JOIN student_master s ON m.student_id = s.student_id
-        JOIN class_master c ON s.class_id = c.class_id
-        WHERE m.record_status = 'Active'
+        JOIN student_master s
+          ON m.tenant_id = s.tenant_id
+         AND m.student_id = s.student_id
+        JOIN class_master c
+          ON s.tenant_id = c.tenant_id
+         AND s.class_id = c.class_id
+        WHERE m.tenant_id = :tenant_id
+          AND s.tenant_id = :tenant_id
+          AND c.tenant_id = :tenant_id
+          AND m.record_status = 'Active'
+          AND s.record_status = 'Active'
+          AND c.record_status = 'Active'
+          AND m.marks_obtained IS NOT NULL
+          AND m.max_marks IS NOT NULL
+          AND m.max_marks > 0
         GROUP BY c.class_name, c.section_name
         ORDER BY c.class_name, c.section_name
     ) t
 ),
 pass_fail AS (
     SELECT
-        SUM(CASE WHEN marks_obtained >= 33 THEN 1 ELSE 0 END) AS pass_count,
-        SUM(CASE WHEN marks_obtained < 33 THEN 1 ELSE 0 END) AS fail_count
-    FROM student_marks
-    WHERE record_status = 'Active'
+        COUNT(*) FILTER (
+            WHERE (m.marks_obtained::numeric / NULLIF(m.max_marks, 0)) * 100 >= 35
+        ) AS pass_count,
+        COUNT(*) FILTER (
+            WHERE (m.marks_obtained::numeric / NULLIF(m.max_marks, 0)) * 100 < 35
+        ) AS fail_count
+    FROM student_marks m
+    WHERE m.tenant_id = :tenant_id
+      AND m.record_status = 'Active'
+      AND m.marks_obtained IS NOT NULL
+      AND m.max_marks IS NOT NULL
+      AND m.max_marks > 0
 ),
 
 notifications AS (
     SELECT COUNT(*) AS unread_count
-    FROM notice_board
-    WHERE is_read = FALSE
+    FROM notice_board n
+    WHERE n.tenant_id = :tenant_id
+      AND n.is_read = FALSE
 )
 
 SELECT
     (SELECT row_to_json(summary) FROM summary) AS summary,
     (SELECT data FROM performance) AS performance,
     (SELECT row_to_json(pass_fail) FROM pass_fail) AS pass_fail,
+    '{}'::json AS headmaster,
     (SELECT unread_count FROM notifications) AS unread_count;
 """
 
 # ================= API =================
 @router.get("/")
-def dashboard_core(request: Request, db: Session = Depends(get_db)):
+def dashboard_core(db: Session = Depends(get_db)):
+    tenant_id = current_school().tenant_id
 
-    result = db.execute(text(DASHBOARD_QUERY)).mappings().fetchone()
-    headmaster = resolve_logged_in_headmaster(request, db)
+    result = db.execute(
+        text(DASHBOARD_QUERY),
+        {"tenant_id": tenant_id},
+    ).mappings().fetchone()
 
     if not result:
         return {
             "summary": {},
             "performance": [],
             "pass_fail": [{"name": "Pass", "value": 0}, {"name": "Fail", "value": 0}],
-            "headmaster": headmaster,
+            "headmaster": {},
             "unread_count": 0
         }
 
@@ -98,6 +159,6 @@ def dashboard_core(request: Request, db: Session = Depends(get_db)):
             {"name": "Pass", "value": pass_fail.get("pass_count", 0)},
             {"name": "Fail", "value": pass_fail.get("fail_count", 0)}
         ],
-        "headmaster": headmaster,
+        "headmaster": row.get("headmaster") or {},
         "unread_count": row.get("unread_count") or 0
     }

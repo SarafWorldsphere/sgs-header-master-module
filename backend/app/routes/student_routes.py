@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 
 from app.database import get_db
+from saraswati_tenant.context import current_school
 
 router = APIRouter()
 
@@ -22,13 +23,17 @@ def get_student_classes(db: Session = Depends(get_db)):
             section_name,
             academic_year
         FROM class_master
-        WHERE record_status = 'Active'
+        WHERE tenant_id = :tenant_id
+          AND record_status = 'Active'
           AND class_name IS NOT NULL
           AND TRIM(class_name) <> ''
         ORDER BY class_name, section_name;
     """
 
-    result = db.execute(text(query)).mappings().all()
+    result = db.execute(
+        text(query),
+        {"tenant_id": current_school().tenant_id},
+    ).mappings().all()
     return [dict(row) for row in result]
 
 
@@ -102,8 +107,10 @@ def get_students(
             s.record_status
         FROM student_master s
         LEFT JOIN class_master c
-            ON s.class_id = c.class_id
-        WHERE s.record_status = 'Active'
+            ON s.tenant_id = c.tenant_id
+           AND s.class_id = c.class_id
+        WHERE s.tenant_id = :tenant_id
+          AND s.record_status = 'Active'
           AND s.full_name IS NOT NULL
           AND TRIM(s.full_name) <> ''
           AND (
@@ -125,6 +132,7 @@ def get_students(
     result = db.execute(
         text(query),
         {
+            "tenant_id": current_school().tenant_id,
             "class_name": class_name,
             "section": section
         }
@@ -976,13 +984,18 @@ def get_student_details(
             s.record_status
         FROM student_master s
         LEFT JOIN class_master c
-            ON s.class_id = c.class_id
-        WHERE s.student_id = :student_id;
+            ON s.tenant_id = c.tenant_id
+           AND s.class_id = c.class_id
+        WHERE s.tenant_id = :tenant_id
+          AND s.student_id = :student_id;
     """
 
     student = db.execute(
         text(student_query),
-        {"student_id": student_id}
+        {
+            "tenant_id": current_school().tenant_id,
+            "student_id": student_id,
+        }
     ).mappings().first()
 
     if not student:
@@ -998,14 +1011,19 @@ def get_student_details(
             p.email
         FROM parent_student_map spm
         LEFT JOIN parent_master p
-            ON spm.parent_id = p.parent_id
-        WHERE spm.student_id = :student_id
+            ON spm.tenant_id = p.tenant_id
+           AND spm.parent_id = p.parent_id
+        WHERE spm.tenant_id = :tenant_id
+          AND spm.student_id = :student_id
         ORDER BY spm.id;
     """
 
     parents = db.execute(
         text(parent_query),
-        {"student_id": student_id}
+        {
+            "tenant_id": current_school().tenant_id,
+            "student_id": student_id,
+        }
     ).mappings().all()
 
     return {
