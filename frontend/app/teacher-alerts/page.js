@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 
 import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
 import styles from "./page.module.css";
 
 export default function TeacherAlertsPage() {
@@ -200,19 +199,7 @@ export default function TeacherAlertsPage() {
 
       <div className="main-content">
 
-        {/* Topbar */}
-        <Topbar
-          headmaster={null}
-          searchText={searchText}
-          setSearchText={setSearchText}
-          notificationCount={0}
-          language={language}
-          setLanguage={setLanguage}
-          onOpenAI={() => {}}
-          onOpenNotifications={() => router.push("/")}
-          sidebarOpen={sidebarOpen}
-          setSidebarOpen={setSidebarOpen}
-        />
+      
 
         <main className={styles.container}>
 

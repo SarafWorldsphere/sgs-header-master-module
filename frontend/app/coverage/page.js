@@ -3,15 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
 import styles from "./page.module.css";
 
 export default function CoveragePage() {
   const router = useRouter();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [searchText, setSearchText] = useState("");
-  const [language, setLanguage] = useState("English");
+
 
   const [coverage, setCoverage] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -153,20 +151,8 @@ export default function CoveragePage() {
     (item) => item.status === "critical"
   ).length;
 
-  const filteredCoverage = coverage.filter((item) => {
-    const search = searchText.trim().toLowerCase();
 
-    return (
-      !search ||
-      String(item.class_id).toLowerCase().includes(search) ||
-      String(item.subject_id).toLowerCase().includes(search) ||
-      String(item.teacher_id).toLowerCase().includes(search) ||
-      (item.class_name || "").toLowerCase().includes(search) ||
-      (item.subject_name || "").toLowerCase().includes(search) ||
-      (item.teacher_name || "").toLowerCase().includes(search)
-    );
-  });
-
+const filteredCoverage = coverage;
   const handleSidebarNavigation = (tab) => {
     if (tab === "coverage") return;
     router.push("/");
@@ -199,18 +185,7 @@ export default function CoveragePage() {
       />
 
       <div className="main-content">
-        <Topbar
-          headmaster={null}
-          searchText={searchText}
-          setSearchText={setSearchText}
-          notificationCount={0}
-          language={language}
-          setLanguage={setLanguage}
-          onOpenAI={() => {}}
-          onOpenNotifications={() => router.push("/")}
-          sidebarOpen={sidebarOpen}
-          setSidebarOpen={setSidebarOpen}
-        />
+      
 
         <main className={styles.container}>
           <div className={styles.header}>

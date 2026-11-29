@@ -12,6 +12,7 @@ from .routes import (
     function_routes,
     tours_routes,
     school_routes,
+    teacher_performance_routes,
 )
 
 app = FastAPI(title="School Management API")
@@ -35,6 +36,11 @@ app.include_router(notification_routes.router, prefix="/notifications", tags=["N
 app.include_router(function_routes.router, prefix="/functions", tags=["Functions"])
 app.include_router(tours_routes.router, prefix="/tours", tags=["Tours"])
 app.include_router(school_routes.router, tags=["School"])
+app.include_router(
+    teacher_performance_routes.router,
+    prefix="/headmaster",
+    tags=["Teacher Performance"],
+)
 
 @app.get("/")
 def home():

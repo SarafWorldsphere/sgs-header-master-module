@@ -1,3 +1,4 @@
+
 from pydantic import BaseModel, Field
 from typing import Literal, Optional
 
@@ -22,13 +23,28 @@ class AssignmentReportRequest(BaseModel):
 # 2. ACADEMIC ANALYTICS
 # =========================
 class AcademicAnalyticsRequest(BaseModel):
-    target_type: Literal["student", "class"]
-    scope: Literal["single_subject", "all_subjects"]
-    class_name: str = Field(...)
-    section_name: str = Field(...)
-    roll_no: Optional[str] = Field(None, description="Required for specific student")
-    subject_name: Optional[str] = Field(None, description="Required for single subject")
+    target_type: Literal["school", "class", "student"]
+
+    scope: Literal["single_subject", "all_subjects"] = "all_subjects"
+
+    # Class / Student filters
+    class_name: Optional[str] = Field(default=None)
+    section_name: Optional[str] = Field(default=None)
+
+    # Individual student filter
+    roll_no: Optional[str] = Field(default=None)
+
+    # Subject filter
+    subject_name: Optional[str] = Field(default=None)
+
+    # Optional assessment filter
+    assessment_id: Optional[int] = Field(default=None, gt=0)
+
+    # Optional academic year filter
+    academic_year: Optional[str] = Field(default=None)
+
     user_info: UserInfo
+
 
 # =========================
 # 3. TEACHER PERFORMANCE
@@ -41,6 +57,7 @@ class TeacherPerformanceRequest(BaseModel):
 # 4. TRANSLATE
 # =========================
 from typing import Union, List
+
 
 class TranslateRequest(BaseModel):
     text: Union[str, List[str]]

@@ -79,6 +79,7 @@ export default function Sidebar({
     { id: "teachers", label: "Teachers", icon: GraduationCap },
     { id: "reports", label: "Reports", icon: FileText },
     { id: "coverage", label: "Syllabus Coverage", icon: TrendingUp },
+    { id: "performance", label: "Performance", icon: Activity },
     { id: "teacherAlerts", label: "Teacher Alerts", icon: BellRing },
     { id: "progress", label: "Progress", icon: TrendingUp },
     { id: "notifications", label: "Notifications", icon: Bell },
@@ -106,13 +107,13 @@ export default function Sidebar({
       return;
     }
 
-    if (item.id === "coverage") {
-      setActiveTab("coverage");
-      router.push("/coverage");
+  if (item.id === "performance") {
+  setActiveTab("performance");
+  router.push("/performance");
 
-      if (window.innerWidth <= 900) onClose();
-      return;
-    }
+  if (window.innerWidth <= 900) onClose();
+  return;
+}
 
     if (item.id === "teacherAlerts") {
       setActiveTab("teacherAlerts");
