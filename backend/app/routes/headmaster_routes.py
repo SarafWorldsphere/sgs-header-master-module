@@ -478,6 +478,7 @@ def get_platform_user_counts(
     db: Session = Depends(get_db),
 ):
     try:
+        tenant_id = current_school().tenant_id
         queries = {
             "student": """
                 SELECT
@@ -491,9 +492,11 @@ def get_platform_user_counts(
                         ) AS logins
                     FROM public.student_master s
                     LEFT JOIN public.platform_activity_logs l
-                        ON l.user_id = s.student_id::text
+                        ON l.tenant_id = s.tenant_id
+                       AND l.user_id = s.student_id::text
                        AND LOWER(l.role_name) = 'student'
-                    WHERE s.record_status = 'Active'
+                    WHERE s.tenant_id = :tenant_id
+                      AND s.record_status = 'Active'
                     GROUP BY s.student_id
                 ) x
             """,
@@ -509,9 +512,10 @@ def get_platform_user_counts(
                         ) AS logins
                     FROM public.parent_master p
                     LEFT JOIN public.platform_activity_logs l
-                        ON l.user_id = p.phone
+                        ON l.tenant_id = p.tenant_id
+                       AND l.user_id = p.phone
                        AND LOWER(l.role_name) = 'parent'
-                    WHERE p.record_status = 'Active'
+                    WHERE p.tenant_id = :tenant_id
                     GROUP BY p.parent_id
                 ) x
             """,
@@ -527,10 +531,11 @@ def get_platform_user_counts(
                         ) AS logins
                     FROM public.teacher_master t
                     LEFT JOIN public.platform_activity_logs l
-                        ON l.user_id = t.teacher_id::text
+                        ON l.tenant_id = t.tenant_id
+                       AND l.user_id = t.teacher_id::text
                        AND LOWER(l.role_name) IN ('faculty', 'teacher')
-                    WHERE t.is_active = TRUE
-                      AND COALESCE(t.record_status, 'Active') = 'Active'
+                    WHERE t.tenant_id = :tenant_id
+                      AND t.is_active = TRUE
                     GROUP BY t.teacher_id
                 ) x
             """,
@@ -545,11 +550,15 @@ def get_platform_user_counts(
                               AND l.created_at >= NOW() - make_interval(days => :days)
                         ) AS logins
                     FROM public.users_masters u
-                    JOIN public.role_response r ON r.role_id = u.role_id
+                    JOIN public.role_response r
+                      ON r.tenant_id = u.tenant_id
+                     AND r.role_id = u.role_id
                     LEFT JOIN public.platform_activity_logs l
-                        ON l.user_id = u.user_id::text
+                        ON l.tenant_id = u.tenant_id
+                       AND l.user_id = u.user_id::text
                        AND LOWER(l.role_name) = 'headmaster'
-                    WHERE LOWER(r.role_name) = 'headmaster'
+                    WHERE u.tenant_id = :tenant_id
+                      AND LOWER(r.role_name) = 'headmaster'
                       AND u.is_active = TRUE
                       AND u.record_status = 'Active'
                     GROUP BY u.user_id
@@ -561,7 +570,7 @@ def get_platform_user_counts(
 
         for role, sql in queries.items():
             result = db.execute(
-                text(sql), {"days": days}
+                text(sql), {"days": days, "tenant_id": tenant_id}
             ).mappings().one()
 
             total = int(result["total"] or 0)
@@ -762,6 +771,7 @@ def get_platform_feature_usage(
     db: Session = Depends(get_db),
 ):
     try:
+        tenant_id = current_school().tenant_id
         query = text("""
             SELECT
                 module_name,
@@ -769,9 +779,10 @@ def get_platform_feature_usage(
                 COUNT(*) AS usage_count,
                 COUNT(DISTINCT user_email) AS unique_users,
                 COALESCE(SUM(total_tokens), 0) AS total_tokens,
-                MAX(created_at_ist) AS last_used_at
+                MAX(created_at) AS last_used_at
             FROM public.ai_usage_logs
-            WHERE created_at_ist >= NOW() - make_interval(days => :days)
+            WHERE tenant_id = :tenant_id
+              AND created_at >= NOW() - make_interval(days => :days)
               AND (
                     CAST(:module_name AS TEXT) IS NULL
                     OR LOWER(TRIM(module_name)) =
@@ -786,6 +797,7 @@ def get_platform_feature_usage(
             {
                 "days": days,
                 "module_name": module_name,
+                "tenant_id": tenant_id,
             },
         ).mappings().all()
 

@@ -11,6 +11,7 @@ export default function DashboardPage() {
     dashboardLoading,
     dashboardError,
     unreadCount,
+    dashboardOptions,
   } = useDashboard();
 
   return (
@@ -26,6 +27,7 @@ export default function DashboardPage() {
         ""
       }
       unreadCount={unreadCount}
+      dashboardOptions={dashboardOptions}
     />
   );
 }

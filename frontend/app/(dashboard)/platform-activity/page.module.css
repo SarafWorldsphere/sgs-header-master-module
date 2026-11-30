@@ -249,6 +249,7 @@
 .muted { color: #9aa5b4 !important; }
 .subtleBadge { flex: 0 0 auto; padding: 7px 10px; border-radius: 8px; background: #f0f4fb; color: #536a8b; font-size: 10px; font-weight: 700; }
 .featureSummary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.featureSummaryTwo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .featureSummary div { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid #e7edf6; border-radius: 10px; background: #fafcff; min-width: 0; }
 .featureSummary span { color: #78879a; font-size: 11px; }
 .featureSummary strong { color: var(--navy); font-size: 20px; overflow-wrap: anywhere; }
@@ -287,7 +288,8 @@
   .filterField { flex: 1 1 calc(50% - 10px); min-width: 0; }
   .searchField { flex: 1 1 100%; min-width: 0; }
   .panelHeading .subtleBadge { max-width: 120px; text-align: center; white-space: normal; }
-  .featureSummary { grid-template-columns: 1fr; gap: 8px; }
+  .featureSummary,
+  .featureSummaryTwo { grid-template-columns: 1fr; gap: 8px; }
   .featureSummary div { flex-direction: row; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; }
   .featureSummary strong { font-size: 17px; text-align: right; }
   .compactSelect { flex-basis: 95px; }

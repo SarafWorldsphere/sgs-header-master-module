@@ -648,13 +648,12 @@ export default function PlatformActivityPage() {
             </select>
           </div>
         </div>
-        <div className={styles.featureSummary}>
+        <div className={`${styles.featureSummary} ${styles.featureSummaryTwo}`}>
           <div><span>Total usage</span><strong>{formatNumber(features.reduce((sum, f) => sum + Number(f.usage_count || 0), 0))}</strong></div>
           <div><span>Feature combinations</span><strong>{formatNumber(features.length)}</strong></div>
-          <div><span>Total tokens</span><strong>{formatNumber(features.reduce((sum, f) => sum + Number(f.total_tokens || 0), 0))}</strong></div>
         </div>
         <DataTable
-          headers={["Module", "Feature", "Usage count", "Unique users", "Total tokens", "Last used"]}
+          headers={["Module", "Feature", "Usage count", "Unique users", "Last used"]}
           rows={features
             .filter((f) => !moduleName || f.module_name === moduleName)
             .map((f) => [
@@ -662,7 +661,6 @@ export default function PlatformActivityPage() {
               <strong key="feature">{f.feature_used || "-"}</strong>,
               formatNumber(f.usage_count),
               formatNumber(f.unique_users),
-              formatNumber(f.total_tokens),
               formatDate(f.last_used_at),
             ])}
           empty="No AI feature usage found for this period."
