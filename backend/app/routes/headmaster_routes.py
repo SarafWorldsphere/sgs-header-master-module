@@ -11,10 +11,9 @@ from app.controllers.headmaster_controller import (
     get_academic_analytics,
     get_teacher_performance,
     translate_for_headmaster,
-     get_class_student_count,
-     get_academic_analytics_subjects
+    get_class_student_count,
+    get_academic_analytics_subjects
 )
-
 from app.schemas.headmaster_schema import (
     AssignmentReportRequest,
     AcademicAnalyticsRequest,
@@ -89,35 +88,47 @@ def assignment(
 # ACADEMIC ANALYTICS
 # ==================================================
 
-# âœ… NEW: Route to get the total number of students
+# GET: Student Count for Selected Class and Section
 @router.get("/academic-analytics/student-count")
 def get_student_count(
     class_name: str = Query(...),
     section_name: str = Query(...),
     db: Session = Depends(get_db)
 ):
-    # Call the new function from controller
-    return get_class_student_count(db, class_name, section_name)
+    return get_class_student_count(
+        db=db,
+        class_name=class_name,
+        section_name=section_name
+    )
 
-# GET: Available subjects for selected class
+
+# GET: Available Subjects for Selected Class
 @router.get("/academic-analytics/subjects")
 def get_subjects(
     class_name: str = Query(...),
     db: Session = Depends(get_db)
 ):
-    return get_academic_analytics_subjects(db, class_name)
+    return get_academic_analytics_subjects(
+        db=db,
+        class_name=class_name
+    )
 
 
-# âœ… EXISTING: Route to generate AI report
+# POST: Generate Academic Analytics Report
 @router.post("/academic-analytics")
 def academic(
     payload: AcademicAnalyticsRequest,
     db: Session = Depends(get_db)
 ):
     data = payload.model_dump()
-    user_info = data["user_info"]
 
-    return get_academic_analytics(db, data, user_info)
+    user_info = data.get("user_info", {})
+
+    return get_academic_analytics(
+        db=db,
+        payload=data,
+        user_info=user_info
+    )
 
 
 # ==================================================

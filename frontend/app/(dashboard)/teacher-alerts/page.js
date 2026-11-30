@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -132,7 +131,6 @@ export default function TeacherAlertsPage() {
       setCloseReason("");
 
       await fetchAlerts();
-
     } catch (err) {
       setError(
         err.message || "Unable to update teacher alert."
@@ -143,17 +141,19 @@ export default function TeacherAlertsPage() {
   };
 
   // Search filter
-  const filteredAlerts = alerts.filter((alert) => {
-    const search = searchText.trim().toLowerCase();
+  const normalizedSearch = (searchText || "")
+    .trim()
+    .toLowerCase();
 
+  const filteredAlerts = alerts.filter((alert) => {
     return (
-      !search ||
+      !normalizedSearch ||
       String(alert.teacher_id || "")
         .toLowerCase()
-        .includes(search) ||
+        .includes(normalizedSearch) ||
       String(alert.alert_type || "")
         .toLowerCase()
-        .includes(search)
+        .includes(normalizedSearch)
     );
   });
 
@@ -177,223 +177,210 @@ export default function TeacherAlertsPage() {
   return (
     <>
       <main className={styles.container}>
-
-          {/* Page Header */}
-          <div className={styles.header}>
-            <div>
-              <h1>Teacher Alerts</h1>
-              <p>
-                Monitor teachers who have missed consecutive
-                working-day teaching log entries.
-              </p>
-            </div>
-
-            <button
-              className={styles.refreshButton}
-              onClick={fetchAlerts}
-              disabled={loading || updatingId !== null}
-            >
-              <RefreshCw
-                size={16}
-                className={loading ? styles.spinning : ""}
-              />
-              {loading ? "Loading..." : "Refresh"}
-            </button>
+        {/* Page Header */}
+        <div className={styles.header}>
+          <div>
+            <h1>Teacher Alerts</h1>
+            <p>
+              Monitor teachers who have missed consecutive
+              working-day teaching log entries.
+            </p>
           </div>
 
-          {/* Information Box */}
-          <div className={styles.infoBox}>
-  <AlertCircle size={19} />
+          <button
+            className={styles.refreshButton}
+            onClick={fetchAlerts}
+            disabled={loading || updatingId !== null}
+          >
+            <RefreshCw
+              size={16}
+              className={loading ? styles.spinning : ""}
+            />
+            {loading ? "Loading..." : "Refresh"}
+          </button>
+        </div>
 
-  <div>
-    <p>
-      Teacher alerts are generated when a teacher misses
-      scheduled teaching entries for 3 consecutive working days.
-    </p>
-    <p>
-      Alerts exclude Sundays and school holidays. If a teacher
-      records a teaching entry, the missed-day count resets.
-    </p>
-  </div>
-</div>
-        
+        {/* Information Box */}
+        <div className={styles.infoBox}>
+          <AlertCircle size={19} />
 
-          {/* Alerts Section */}
-          <section className={styles.alertSection}>
+          <div>
+            <p>
+              Teacher alerts are generated when a teacher misses
+              scheduled teaching entries for 3 consecutive working days.
+            </p>
 
-            <div className={styles.sectionHeader}>
-              <div>
-                <h2>Teacher Alerts</h2>
+            <p>
+              Alerts exclude Sundays and school holidays. If a teacher
+              records a teaching entry, the missed-day count resets.
+            </p>
+          </div>
+        </div>
 
-                <p>
-                  {loading
-                    ? "Loading alerts..."
-                    : `${alerts.length} open alert${
-                        alerts.length !== 1 ? "s" : ""
-                      }`}
-                </p>
-              </div>
+        {/* Alerts Section */}
+        <section className={styles.alertSection}>
+          <div className={styles.sectionHeader}>
+            <div>
+              <h2>Teacher Alerts</h2>
+
+              <p>
+                {loading
+                  ? "Loading alerts..."
+                  : `${alerts.length} open alert${
+                      alerts.length !== 1 ? "s" : ""
+                    }`}
+              </p>
             </div>
+          </div>
 
-            {/* Error */}
-            {error && (
-              <div className={styles.errorMessage}>
-                <AlertCircle size={17} />
+          {/* Error */}
+          {error && (
+            <div className={styles.errorMessage}>
+              <AlertCircle size={17} />
 
-                <span>{error}</span>
+              <span>{error}</span>
 
-                <button onClick={fetchAlerts}>
-                  Retry
-                </button>
-              </div>
-            )}
+              <button onClick={fetchAlerts}>
+                Retry
+              </button>
+            </div>
+          )}
 
-            {/* Table */}
-            <div className={styles.tableWrapper}>
-              <table className={styles.alertTable}>
+          {/* Table */}
+          <div className={styles.tableWrapper}>
+            <table className={styles.alertTable}>
+              <thead>
+                <tr>
+                  <th>Teacher ID</th>
+                  <th>First Missed Date</th>
+                  <th>Missed Days</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
 
-                <thead>
+              <tbody>
+                {loading ? (
                   <tr>
-                    <th>Teacher ID</th>
-                    <th>First Missed Date</th>
-                    <th>Missed Days</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <td
+                      colSpan="5"
+                      className={styles.emptyRow}
+                    >
+                      <div className={styles.emptyContent}>
+                        <RefreshCw
+                          size={25}
+                          className={styles.spinning}
+                        />
+
+                        <strong>
+                          Loading teacher alerts...
+                        </strong>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
+                ) : filteredAlerts.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan="5"
+                      className={styles.emptyRow}
+                    >
+                      <div className={styles.emptyContent}>
+                        <Inbox size={34} />
 
-                <tbody>
+                        <strong>
+                          {alerts.length === 0
+                            ? "No teacher alerts found"
+                            : "No matching alerts"}
+                        </strong>
 
-                  {loading ? (
-                    <tr>
-                      <td
-                        colSpan="5"
-                        className={styles.emptyRow}
-                      >
-                        <div className={styles.emptyContent}>
-                          <RefreshCw
-                            size={25}
-                            className={styles.spinning}
-                          />
-                          <strong>
-                            Loading teacher alerts...
-                          </strong>
-                        </div>
+                        <span>
+                          {alerts.length === 0
+                            ? "There are currently no open teacher alerts."
+                            : "Try another search."}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredAlerts.map((alert) => (
+                    <tr key={alert.alert_id}>
+                      <td className={styles.teacherId}>
+                        {alert.teacher_id}
                       </td>
-                    </tr>
-                  ) : filteredAlerts.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan="5"
-                        className={styles.emptyRow}
-                      >
-                        <div className={styles.emptyContent}>
-                          <Inbox size={34} />
 
-                          <strong>
-                            {alerts.length === 0
-                              ? "No teacher alerts found"
-                              : "No matching alerts"}
-                          </strong>
-
-                          <span>
-                            {alerts.length === 0
-                              ? "There are currently no open teacher alerts."
-                              : "Try another search."}
-                          </span>
-                        </div>
+                      <td>
+                        {formatDate(alert.first_missed_date)}
                       </td>
-                    </tr>
-                  ) : (
-                    filteredAlerts.map((alert) => (
-                      <tr key={alert.alert_id}>
 
-                        <td className={styles.teacherId}>
-                          {alert.teacher_id}
-                        </td>
+                      <td>
+                        <span className={styles.missedDays}>
+                          {alert.missed_days}
+                        </span>
+                      </td>
 
-                        <td>
-                          {formatDate(
-                            alert.first_missed_date
-                          )}
-                        </td>
+                      <td>
+                        <span
+                          className={`${styles.status} ${
+                            styles[alert.status] || ""
+                          }`}
+                        >
+                          {alert.status}
+                        </span>
+                      </td>
 
-                        <td>
-                          <span className={styles.missedDays}>
-                            {alert.missed_days}
-                          </span>
-                        </td>
-
-                        <td>
-                          <span
-                            className={`${styles.status} ${
-                              styles[alert.status] || ""
-                            }`}
+                      <td>
+                        <div className={styles.actions}>
+                          <button
+                            className={styles.acknowledgeButton}
+                            disabled={
+                              updatingId === alert.alert_id ||
+                              alert.status === "acknowledged"
+                            }
+                            onClick={() =>
+                              updateAlert(
+                                alert.alert_id,
+                                "acknowledged"
+                              )
+                            }
                           >
-                            {alert.status}
-                          </span>
-                        </td>
+                            <CheckCircle size={14} />
+                            Acknowledge
+                          </button>
 
-                        <td>
-                          <div className={styles.actions}>
+                          <button
+                            className={styles.closeButton}
+                            disabled={
+                              updatingId === alert.alert_id
+                            }
+                            onClick={() => {
+                              setCloseAlertId(alert.alert_id);
+                              setCloseReason("");
+                            }}
+                          >
+                            <XCircle size={14} />
+                            Close
+                          </button>
+                        </div>
 
-                            <button
-                              className={
-                                styles.acknowledgeButton
-                              }
-                              disabled={
-                                updatingId === alert.alert_id ||
-                                alert.status === "acknowledged"
-                              }
-                              onClick={() =>
-                                updateAlert(
-                                  alert.alert_id,
-                                  "acknowledged"
-                                )
-                              }
-                            >
-                              <CheckCircle size={14} />
-                              Acknowledge
-                            </button>
+                        {updatingId === alert.alert_id && (
+                          <small className={styles.updating}>
+                            Updating...
+                          </small>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
 
-                            <button
-                              className={styles.closeButton}
-                              disabled={
-                                updatingId === alert.alert_id
-                              }
-                              onClick={() => {
-                                setCloseAlertId(alert.alert_id);
-                                setCloseReason("");
-                              }}
-                            >
-                              <XCircle size={14} />
-                              Close
-                            </button>
-
-                          </div>
-
-                          {updatingId === alert.alert_id && (
-                            <small className={styles.updating}>
-                              Updating...
-                            </small>
-                          )}
-                        </td>
-
-                      </tr>
-                    ))
-                  )}
-
-                </tbody>
-              </table>
-            </div>
-
-          </section>
-        </main>
       {/* Close Confirmation Modal */}
       {closeAlertId !== null && (
         <div className={styles.modalOverlay}>
           <div className={styles.modal}>
-
             <h2>Close Teacher Alert</h2>
 
             <p>
@@ -411,7 +398,6 @@ export default function TeacherAlertsPage() {
             />
 
             <div className={styles.modalActions}>
-
               <button
                 className={styles.cancelButton}
                 onClick={() => {
@@ -438,12 +424,10 @@ export default function TeacherAlertsPage() {
                   ? "Closing..."
                   : "Confirm Close"}
               </button>
-
             </div>
           </div>
         </div>
       )}
-
     </>
   );
 }

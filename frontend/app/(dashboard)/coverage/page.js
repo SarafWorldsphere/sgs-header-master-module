@@ -54,7 +54,9 @@ export default function CoveragePage() {
         setError(err.message || "Unable to load coverage data.");
       }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -111,7 +113,9 @@ export default function CoveragePage() {
 
   useEffect(() => {
     const controller = new AbortController();
+
     fetchCoverage(controller.signal);
+
     return () => controller.abort();
   }, [fetchCoverage]);
 
@@ -125,7 +129,10 @@ export default function CoveragePage() {
     };
 
     window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   const totalTeachers = new Set(
@@ -147,17 +154,24 @@ export default function CoveragePage() {
     (item) => item.status === "critical"
   ).length;
 
-  const filteredCoverage = coverage.filter((item) => {
-    const search = searchText.trim().toLowerCase();
+  // Global dashboard search
+  const normalizedSearch = (searchText || "").trim().toLowerCase();
 
-    return (
-      !search ||
-      String(item.class_id).toLowerCase().includes(search) ||
-      String(item.subject_id).toLowerCase().includes(search) ||
-      String(item.teacher_id).toLowerCase().includes(search) ||
-      (item.class_name || "").toLowerCase().includes(search) ||
-      (item.subject_name || "").toLowerCase().includes(search) ||
-      (item.teacher_name || "").toLowerCase().includes(search)
+  const filteredCoverage = coverage.filter((item) => {
+    if (!normalizedSearch) return true;
+
+    const values = [
+      item.class_name,
+      item.class_id,
+      item.subject_name,
+      item.subject_id,
+      item.teacher_name,
+      item.teacher_id,
+      item.status,
+    ];
+
+    return values.some((value) =>
+      String(value ?? "").toLowerCase().includes(normalizedSearch)
     );
   });
 
@@ -181,175 +195,182 @@ export default function CoveragePage() {
   return (
     <>
       <main className={styles.container}>
-          <div className={styles.header}>
+        <div className={styles.header}>
+          <div>
+            <h1>Syllabus Coverage</h1>
+            <p>View syllabus progress for each assigned teacher.</p>
+          </div>
+
+          <button
+            className={styles.refreshButton}
+            onClick={() => {
+              closePopup();
+              fetchCoverage();
+            }}
+            disabled={loading}
+          >
+            {loading ? "Loading..." : "Refresh"}
+          </button>
+        </div>
+
+        {/* SUMMARY */}
+        <div className={styles.summaryGrid}>
+          <div className={styles.summaryCard}>
+            <span>Total Teachers</span>
+            <strong>{loading ? "--" : totalTeachers}</strong>
+          </div>
+
+          <div className={styles.summaryCard}>
+            <span>On Track</span>
+            <strong className={styles.greenText}>
+              {loading ? "--" : onTrack}
+            </strong>
+          </div>
+
+          <div className={styles.summaryCard}>
+            <span>Behind</span>
+            <strong className={styles.amberText}>
+              {loading ? "--" : behind}
+            </strong>
+          </div>
+
+          <div className={styles.summaryCard}>
+            <span>Critical</span>
+            <strong className={styles.redText}>
+              {loading ? "--" : critical}
+            </strong>
+          </div>
+        </div>
+
+        {/* TEACHER TABLE */}
+        <section className={styles.coverageSection}>
+          <div className={styles.sectionHeader}>
             <div>
-              <h1>Syllabus Coverage</h1>
-              <p>View syllabus progress for each assigned teacher.</p>
+              <h2>Teacher-wise Coverage</h2>
+              <p>Click a teacher row to view topic details.</p>
             </div>
 
-            <button
-              className={styles.refreshButton}
-              onClick={() => {
-                closePopup();
-                fetchCoverage();
-              }}
-              disabled={loading}
-            >
-              {loading ? "Loading..." : "Refresh"}
-            </button>
+            <span className={styles.recordCount}>
+              {filteredCoverage.length} Teachers
+            </span>
           </div>
 
-          {/* SUMMARY */}
-          <div className={styles.summaryGrid}>
-            <div className={styles.summaryCard}>
-              <span>Total Teachers</span>
-              <strong>{loading ? "--" : totalTeachers}</strong>
+          {loading ? (
+            <div className={styles.message}>
+              Loading coverage data...
             </div>
-
-            <div className={styles.summaryCard}>
-              <span>On Track</span>
-              <strong className={styles.greenText}>
-                {loading ? "--" : onTrack}
-              </strong>
+          ) : error ? (
+            <div className={styles.errorMessage}>
+              <p>{error}</p>
+              <button onClick={() => fetchCoverage()}>
+                Try Again
+              </button>
             </div>
-
-            <div className={styles.summaryCard}>
-              <span>Behind</span>
-              <strong className={styles.amberText}>
-                {loading ? "--" : behind}
-              </strong>
+          ) : coverage.length === 0 ? (
+            <div className={styles.message}>
+              No syllabus coverage records found.
             </div>
-
-            <div className={styles.summaryCard}>
-              <span>Critical</span>
-              <strong className={styles.redText}>
-                {loading ? "--" : critical}
-              </strong>
+          ) : filteredCoverage.length === 0 ? (
+            <div className={styles.message}>
+              No matching teachers found.
             </div>
-          </div>
+          ) : (
+            <div className={styles.tableWrapper}>
+              <table className={styles.coverageTable}>
+                <thead>
+                  <tr>
+                    <th>Class</th>
+                    <th>Subject</th>
+                    <th>Teacher</th>
+                    <th>Planned</th>
+                    <th>Covered</th>
+                    <th>Progress</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
 
-          {/* TEACHER TABLE */}
-          <section className={styles.coverageSection}>
-            <div className={styles.sectionHeader}>
-              <div>
-                <h2>Teacher-wise Coverage</h2>
-                <p>Click a teacher row to view topic details.</p>
-              </div>
+                <tbody>
+                  {filteredCoverage.map((item) => {
+                    const percent = Math.min(
+                      100,
+                      Math.max(0, Number(item.percent) || 0)
+                    );
 
-              <span className={styles.recordCount}>
-                {filteredCoverage.length} Teachers
-              </span>
-            </div>
+                    return (
+                      <tr
+                        key={`${item.class_id}-${item.subject_id}-${item.teacher_id}-${item.block_id ?? "all"}`}
+                      >
+                        <td>
+                          {item.class_name || item.class_id}
+                        </td>
 
-            {loading ? (
-              <div className={styles.message}>
-                Loading coverage data...
-              </div>
-            ) : error ? (
-              <div className={styles.errorMessage}>
-                <p>{error}</p>
-                <button onClick={() => fetchCoverage()}>
-                  Try Again
-                </button>
-              </div>
-            ) : coverage.length === 0 ? (
-              <div className={styles.message}>
-                No syllabus coverage records found.
-              </div>
-            ) : filteredCoverage.length === 0 ? (
-              <div className={styles.message}>
-                No matching teachers found.
-              </div>
-            ) : (
-              <div className={styles.tableWrapper}>
-                <table className={styles.coverageTable}>
-                  <thead>
-                    <tr>
-                      <th>Class</th>
-                      <th>Subject</th>
-                      <th>Teacher</th>
-                      <th>Planned</th>
-                      <th>Covered</th>
-                      <th>Progress</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
+                        <td>
+                          {item.subject_name || item.subject_id}
+                        </td>
 
-                  <tbody>
-                    {filteredCoverage.map((item) => {
-                      const percent = Math.min(
-                        100,
-                        Math.max(0, Number(item.percent) || 0)
-                      );
+                        <td>
+                          <div className={styles.teacherInfo}>
+                            <strong>
+                              {item.teacher_name || "N/A"}
+                            </strong>
+                            <small>ID: {item.teacher_id}</small>
+                          </div>
+                        </td>
 
-                      return (
-                        <tr
-                          key={`${item.class_id}-${item.subject_id}-${item.teacher_id}-${item.block_id ?? "all"}`}
-                        >
-                          <td>
-                            {item.class_name || item.class_id}
-                          </td>
+                        <td>{item.planned_topics ?? 0}</td>
+                        <td>{item.covered_topics ?? 0}</td>
 
-                          <td>
-                            {item.subject_name || item.subject_id}
-                          </td>
-
-                          <td>
-                            <div className={styles.teacherInfo}>
-                              <strong>
-                                {item.teacher_name || "N/A"}
-                              </strong>
-                              <small>ID: {item.teacher_id}</small>
+                        <td>
+                          <div className={styles.progressCell}>
+                            <div className={styles.progressTrack}>
+                              <div
+                                className={styles.progressFill}
+                                style={{ width: `${percent}%` }}
+                              />
                             </div>
-                          </td>
+                            <span>{percent}%</span>
+                          </div>
+                        </td>
 
-                          <td>{item.planned_topics ?? 0}</td>
-                          <td>{item.covered_topics ?? 0}</td>
+                        <td>
+                          <span
+                            className={`${styles.status} ${getStatusClass(item.status)}`}
+                          >
+                            {getStatusLabel(item.status)}
+                          </span>
+                        </td>
 
-                          <td>
-                            <div className={styles.progressCell}>
-                              <div className={styles.progressTrack}>
-                                <div
-                                  className={styles.progressFill}
-                                  style={{ width: `${percent}%` }}
-                                />
-                              </div>
-                              <span>{percent}%</span>
-                            </div>
-                          </td>
+                        <td>
+                          <button
+                            className={styles.viewButton}
+                            onClick={() => fetchCoverageDetail(item)}
+                          >
+                            View Details
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
-                          <td>
-                            <span
-                              className={`${styles.status} ${getStatusClass(item.status)}`}
-                            >
-                              {getStatusLabel(item.status)}
-                            </span>
-                          </td>
+        <div className={styles.legend}>
+          <span>
+            <i className={styles.greenDot} /> On Track
+          </span>
+          <span>
+            <i className={styles.amberDot} /> Behind
+          </span>
+          <span>
+            <i className={styles.redDot} /> Critical
+          </span>
+        </div>
+      </main>
 
-                          <td>
-                            <button
-                              className={styles.viewButton}
-                              onClick={() => fetchCoverageDetail(item)}
-                            >
-                              View Details
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <div className={styles.legend}>
-            <span><i className={styles.greenDot} /> On Track</span>
-            <span><i className={styles.amberDot} /> Behind</span>
-            <span><i className={styles.redDot} /> Critical</span>
-          </div>
-        </main>
       {/* TEACHER DETAILS POPUP */}
       {(detailLoading || detailError || selectedDetail) && (
         <div
@@ -392,47 +413,61 @@ export default function CoveragePage() {
                 <div className={styles.teacherDetails}>
                   <div>
                     <span>Teacher</span>
-                    <strong>{selectedDetail.teacher_name || "N/A"}</strong>
+                    <strong>
+                      {selectedDetail.teacher_name || "N/A"}
+                    </strong>
                   </div>
 
                   <div>
                     <span>Class</span>
                     <strong>
-                      {selectedDetail.class_name || selectedDetail.class_id}
+                      {selectedDetail.class_name ||
+                        selectedDetail.class_id}
                     </strong>
                   </div>
 
                   <div>
                     <span>Subject</span>
                     <strong>
-                      {selectedDetail.subject_name || selectedDetail.subject_id}
+                      {selectedDetail.subject_name ||
+                        selectedDetail.subject_id}
                     </strong>
                   </div>
 
                   <div>
                     <span>Teacher ID</span>
-                    <strong>{selectedDetail.teacher_id || "N/A"}</strong>
+                    <strong>
+                      {selectedDetail.teacher_id || "N/A"}
+                    </strong>
                   </div>
                 </div>
 
                 <div className={styles.detailSummary}>
                   <div>
                     <span>Planned Topics</span>
-                    <strong>{selectedDetail.planned_topics ?? 0}</strong>
+                    <strong>
+                      {selectedDetail.planned_topics ?? 0}
+                    </strong>
                   </div>
 
                   <div>
                     <span>Covered Topics</span>
-                    <strong>{selectedDetail.covered_topics ?? 0}</strong>
+                    <strong>
+                      {selectedDetail.covered_topics ?? 0}
+                    </strong>
                   </div>
 
                   <div>
                     <span>Coverage</span>
-                    <strong>{selectedDetail.percent ?? 0}%</strong>
+                    <strong>
+                      {selectedDetail.percent ?? 0}%
+                    </strong>
                   </div>
                 </div>
 
-                <h3 className={styles.topicHeading}>Topic Details</h3>
+                <h3 className={styles.topicHeading}>
+                  Topic Details
+                </h3>
 
                 {selectedDetail.topics?.length > 0 ? (
                   <div className={styles.tableWrapper}>
@@ -455,7 +490,8 @@ export default function CoveragePage() {
                             <td>{topic.periods_used}</td>
                             <td>{topic.status}</td>
                             <td>
-                              {topic.last_taught_on || "Not yet taught"}
+                              {topic.last_taught_on ||
+                                "Not yet taught"}
                             </td>
                           </tr>
                         ))}
