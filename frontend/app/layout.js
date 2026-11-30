@@ -6,6 +6,7 @@ import {
 } from "@saraswati/tenant-kit";
 import "@saraswati/tenant-kit/themes.css";
 import "./globals.css";
+import http from "node:http";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,22 +19,51 @@ const geistMono = Geist_Mono({
 });
 
 
+
 async function getSchoolConfig() {
   const requestHeaders = await headers();
   const host = requestHeaders.get("host")?.split(":")[0];
 
-  const response = await fetch(
-    `${process.env.HEADMASTER_API_INTERNAL_URL}/school`,
-    {
-      cache: "no-store",
-    }
+  const apiUrl = new URL(
+    `${process.env.HEADMASTER_API_INTERNAL_URL}/school`
   );
 
-  if (!response.ok) {
-    throw new Error(`School API failed: ${response.status}`);
-  }
+  const school = await new Promise((resolve, reject) => {
+    const req = http.request(
+      apiUrl,
+      {
+        method: "GET",
+        headers: {
+          Host: host,
+        },
+      },
+      (response) => {
+        let data = "";
 
-  const school = await response.json();
+        response.on("data", (chunk) => {
+          data += chunk;
+        });
+
+        response.on("end", () => {
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            reject(
+              new Error(`School API failed: ${response.statusCode} - ${data}`)
+            );
+            return;
+          }
+
+          try {
+            resolve(JSON.parse(data));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      }
+    );
+
+    req.on("error", reject);
+    req.end();
+  });
 
   return {
     ...school,
@@ -54,6 +84,7 @@ async function getSchoolConfig() {
     theme: themeName(school.theme),
   };
 }
+
 
 
 export default async function RootLayout({ children }) {
