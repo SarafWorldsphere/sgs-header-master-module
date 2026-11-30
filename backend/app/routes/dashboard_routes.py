@@ -354,8 +354,17 @@ def dashboard_subject_comparison(
     if section:
         section = section.strip()[:100]
 
+    class_filter = ""
+    section_filter = ""
+    params = {"tenant_id": tenant_id}
+    if class_id is not None:
+        class_filter = "AND sm.class_id = :class_id"
+        params["class_id"] = class_id
+    if section is not None:
+        section_filter = "AND TRIM(COALESCE(a.section, '')) = :section"
+        params["section"] = section
+
     type_filter = ""
-    params = {"tenant_id": tenant_id, "class_id": class_id, "section": section}
     if assessment_type != "ALL":
         type_filter = "AND LOWER(TRIM(COALESCE(a.assessment_type, ''))) = LOWER(:assessment_type)"
         params["assessment_type"] = assessment_type
@@ -374,7 +383,7 @@ def dashboard_subject_comparison(
               AND c.record_status = 'Active'
               AND sm.record_status = 'Active'
               AND NULLIF(TRIM(sm.subject_name), '') IS NOT NULL
-              AND (:class_id IS NULL OR sm.class_id = :class_id)
+              {class_filter}
             GROUP BY sm.class_id, LOWER(TRIM(sm.subject_name))
         ),
         subject_results AS (
@@ -394,7 +403,7 @@ def dashboard_subject_comparison(
               AND r.marks_obtained IS NOT NULL
               AND a.max_marks IS NOT NULL
               AND a.max_marks > 0
-              AND (:section IS NULL OR TRIM(COALESCE(a.section, '')) = :section)
+              {section_filter}
               {type_filter}
         )
         SELECT subject_name,
@@ -436,14 +445,28 @@ def dashboard_student_support(
 
     params = {
         "tenant_id": tenant_id,
-        "class_id": class_id,
-        "section": section,
-        "subject": subject,
         "limit": page_size,
         "offset": offset,
     }
+    support_filters = []
+    if class_id is not None:
+        support_filters.append("s.class_id = :class_id")
+        params["class_id"] = class_id
+    if section is not None:
+        support_filters.append(
+            "LOWER(TRIM(COALESCE(s.section, a.section, ''))) = LOWER(:section)"
+        )
+        params["section"] = section
+    if subject is not None:
+        support_filters.append(
+            "LOWER(TRIM(COALESCE(a.subject, ''))) = LOWER(:subject)"
+        )
+        params["subject"] = subject
+    support_filter_sql = "".join(
+        f"\n              AND {condition}" for condition in support_filters
+    )
 
-    rows = db.execute(text("""
+    rows = db.execute(text(f"""
         WITH support AS (
             SELECT s.student_id,
                s.full_name AS student_name,
@@ -473,9 +496,7 @@ def dashboard_student_support(
               AND r.marks_obtained IS NOT NULL
               AND a.max_marks IS NOT NULL
               AND a.max_marks > 0
-              AND (:class_id IS NULL OR s.class_id = :class_id)
-              AND (:section IS NULL OR LOWER(TRIM(COALESCE(s.section, a.section, ''))) = LOWER(:section))
-              AND (:subject IS NULL OR LOWER(TRIM(COALESCE(a.subject, ''))) = LOWER(:subject))
+              {support_filter_sql}
             GROUP BY s.student_id, s.full_name, s.admission_no, s.roll_no, s.section
         ),
         final_support AS (
@@ -489,7 +510,7 @@ def dashboard_student_support(
         LIMIT :limit OFFSET :offset
     """), params).mappings().all()
 
-    count = db.execute(text("""
+    count = db.execute(text(f"""
         WITH support AS (
             SELECT s.student_id,
                    SUM(r.marks_obtained::numeric) AS total_obtained,
@@ -515,9 +536,7 @@ def dashboard_student_support(
               AND r.marks_obtained IS NOT NULL
               AND a.max_marks IS NOT NULL
               AND a.max_marks > 0
-              AND (:class_id IS NULL OR s.class_id = :class_id)
-              AND (:section IS NULL OR LOWER(TRIM(COALESCE(s.section, a.section, ''))) = LOWER(:section))
-              AND (:subject IS NULL OR LOWER(TRIM(COALESCE(a.subject, ''))) = LOWER(:subject))
+              {support_filter_sql}
             GROUP BY s.student_id
         )
         SELECT COUNT(*) AS total
