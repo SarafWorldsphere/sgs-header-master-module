@@ -1,12 +1,11 @@
 "use client";
 
-import { Bell, Bot, Menu } from "lucide-react";
+import { Bell, Menu } from "lucide-react";
 import styles from "./Topbar.module.css";
 
 export default function Topbar({
   headmaster,
   notificationCount = 0,
-  onOpenAI,
   onOpenNotifications,
   sidebarOpen,
   setSidebarOpen,
@@ -30,15 +29,7 @@ export default function Topbar({
       </div>
 
       <div className={styles.actions}>
-        <button
-          className={styles.aiButton}
-          onClick={onOpenAI}
-          type="button"
-          aria-label="Open AI Tools"
-        >
-          <Bot size={18} />
-          <span>AI Tools</span>
-        </button>
+       
 
         <button
           className={styles.notifications}

@@ -1,0 +1,529 @@
+
+.container {
+  width: 100%;
+  max-width: 1700px;
+  margin: 0 auto;
+  padding: 5px 0 35px;
+  color: #ffffff;
+  min-width: 0;
+}
+
+/* HEADER */
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  min-height: 125px;
+  padding: 22px 28px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: linear-gradient(110deg, #172354, #24276f, #5124a7);
+  border: 1px solid rgba(150, 105, 255, 0.18);
+}
+
+.heroIcon {
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 17px;
+  background: linear-gradient(140deg, #813df5, #4b1ab8);
+  box-shadow: 0 6px 25px rgba(116, 52, 235, 0.35);
+}
+
+.hero h1 {
+  margin: 0 0 9px;
+  font-size: 30px;
+  font-weight: 750;
+}
+
+.hero p {
+  margin: 0;
+  color: #dce1ff;
+  font-size: 15px;
+}
+
+/* TABS */
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.tabs button {
+  min-width: 260px;
+  min-height: 53px;
+  padding: 12px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 1px solid rgba(131, 147, 220, 0.12);
+  border-radius: 13px;
+  background: #111e4c;
+  color: #f4f2ff;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.tabs button:hover {
+  border-color: #8854ef;
+  background: #202d68;
+}
+
+.tabs button.activeTab {
+  border-color: transparent;
+  background: linear-gradient(110deg, #8138ed, #4d20bb);
+  box-shadow: 0 5px 18px rgba(111, 50, 228, 0.3);
+}
+
+/* FILTER SECTION */
+
+.filterCard {
+  padding: 23px 26px;
+  margin-bottom: 17px;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #142454, #111d4a);
+  border: 1px solid rgba(113, 124, 214, 0.15);
+}
+
+.filterHeading {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  margin-bottom: 23px;
+}
+
+.filterHeading > svg {
+  flex-shrink: 0;
+  color: #bd92ff;
+}
+
+.filterHeading h2 {
+  margin: 0 0 7px;
+  font-size: 23px;
+  font-weight: 750;
+}
+
+.filterHeading p {
+  margin: 0;
+  color: #cbd3f4;
+  font-size: 14px;
+}
+
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 220px;
+  align-items: end;
+  gap: 17px;
+}
+
+.field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.field label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #f1efff;
+}
+
+.field label svg {
+  color: #bd91ff;
+}
+
+/* DROPDOWN AND DATE INPUT */
+
+.field select,
+.field input {
+  width: 100%;
+  height: 47px;
+  min-width: 0;
+  padding: 0 13px;
+  outline: none;
+  border: 1px solid rgba(133, 149, 220, 0.2);
+  border-radius: 9px;
+  background-color: #1c2c65;
+  color: #ffffff;
+  font-size: 14px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.field select {
+  cursor: pointer;
+}
+
+.field input[type="date"] {
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.field select:focus,
+.field input:focus {
+  border-color: #9c64fa;
+  box-shadow: 0 0 0 2px rgba(156, 100, 250, 0.15);
+}
+
+.field select:disabled,
+.field input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.field select option {
+  background: #152451;
+  color: #ffffff;
+}
+
+/* GENERATE BUTTON */
+
+.generateButton {
+  min-height: 49px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #6528d8, #963cf0);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.generateButton:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.generateButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* MESSAGES */
+
+.error {
+  margin: 14px 0 0;
+  color: #ff9292;
+  font-size: 13px;
+}
+
+.emptyMessage {
+  margin: 14px 0 0;
+  color: #ffc66b;
+  font-size: 13px;
+}
+
+.infoMessage {
+  padding: 12px 14px;
+  margin: 14px 0 0;
+  border-radius: 9px;
+  border: 1px solid rgba(154, 112, 247, 0.22);
+  background: rgba(124, 58, 237, 0.1);
+  color: #d8c4ff;
+  font-size: 13px;
+}
+
+/* ANALYTICS GRID */
+
+.analyticsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 17px;
+}
+
+/* CARDS */
+
+.card {
+  min-width: 0;
+  padding: 21px 23px;
+  margin-bottom: 17px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #142452, #111d4b);
+  border: 1px solid rgba(113, 124, 214, 0.15);
+  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.08);
+}
+
+.analyticsGrid .card {
+  margin-bottom: 0;
+  min-height: 130px;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.cardTitle svg {
+  flex-shrink: 0;
+  color: #b982ff;
+}
+
+.cardTitle h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+/* KPI NUMBER */
+
+.analyticsGrid .card h2 {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 750;
+  color: #ffffff;
+}
+
+/* EMPTY DATA */
+
+.noData {
+  min-height: 195px;
+  padding: 25px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  border-radius: 12px;
+  background: rgba(7, 17, 53, 0.25);
+  color: #b8a0ef;
+}
+
+.noData > svg {
+  margin-bottom: 13px;
+  color: #a67af5;
+}
+
+.noData h3 {
+  margin: 0 0 8px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.noData p {
+  max-width: 480px;
+  margin: 0;
+  color: #bdc7e8;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+/* TABLE */
+
+.tableWrapper {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  padding: 15px 17px;
+  text-align: left;
+  border-bottom: 1px solid rgba(153, 169, 224, 0.15);
+  white-space: nowrap;
+}
+
+.table th {
+  background: rgba(104, 123, 194, 0.16);
+  font-weight: 700;
+}
+
+.table tr:hover td {
+  background: rgba(104, 123, 194, 0.1);
+}
+
+/* FOOTER */
+
+.footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  color: #9da9d3;
+  font-size: 12px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1250px) {
+  .filterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .generateButton {
+    width: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .analyticsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero {
+    min-height: 105px;
+  }
+
+  .heroIcon {
+    width: 65px;
+    height: 65px;
+  }
+
+  .hero h1 {
+    font-size: 25px;
+  }
+}
+
+@media (max-width: 600px) {
+  .hero {
+    padding: 16px;
+    gap: 13px;
+    min-height: 95px;
+    border-radius: 13px;
+  }
+
+  .heroIcon {
+    width: 52px;
+    height: 52px;
+    border-radius: 11px;
+  }
+
+  .heroIcon svg {
+    width: 29px;
+  }
+
+  .hero h1 {
+    font-size: 21px;
+  }
+
+  .hero p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .tabs {
+    gap: 8px;
+  }
+
+  .tabs button {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: 9px 6px;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .tabs button svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .filterCard {
+    padding: 17px 13px;
+  }
+
+  .filterHeading {
+    gap: 11px;
+  }
+
+  .filterHeading > svg {
+    width: 28px;
+  }
+
+  .filterHeading h2 {
+    font-size: 18px;
+  }
+
+  .filterHeading p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .filterGrid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .field select,
+  .field input {
+    height: 45px;
+  }
+
+  .generateButton {
+    width: 100%;
+    min-height: 47px;
+  }
+
+  .analyticsGrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .analyticsGrid .card {
+    min-height: 115px;
+    padding: 16px;
+  }
+
+  .analyticsGrid .card h2 {
+    font-size: 28px;
+  }
+
+  .card {
+    padding: 16px 13px;
+    border-radius: 14px;
+  }
+
+  .cardTitle h3 {
+    font-size: 16px;
+  }
+
+  .table th,
+  .table td {
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .noData {
+    min-height: 165px;
+    padding: 20px 12px;
+  }
+}

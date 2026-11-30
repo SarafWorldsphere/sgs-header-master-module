@@ -1,4 +1,4 @@
-
+﻿
 "use client";
 
 import { useState } from "react";
@@ -18,18 +18,14 @@ import {
 } from "lucide-react";
 
 import LogoutModal from "@/components/LogoutModal";
-import { useSchool, } from "@saraswati/tenant-kit";
+import { useSchool } from "@saraswati/tenant-kit";
 
-export default function Sidebar({
-  isOpen,
-  onClose,
-}) {
+export default function Sidebar({ isOpen, onClose }) {
   const router = useRouter();
   const pathname = usePathname();
 
   const [showLogout, setShowLogout] = useState(false);
   const school = useSchool();
-
 
   const menuItems = [
     { id: "dashboard", href: "/dashboard", label: "Dashboard", icon: Home },
@@ -37,6 +33,7 @@ export default function Sidebar({
     { id: "teachers", href: "/teachers", label: "Teachers", icon: GraduationCap },
     { id: "reports", href: "/reports", label: "Reports", icon: FileText },
     { id: "coverage", href: "/coverage", label: "Syllabus Coverage", icon: TrendingUp },
+    { id: "performance", href: "/performance", label: "Performance", icon: Activity },
     { id: "teacherAlerts", href: "/teacher-alerts", label: "Teacher Alerts", icon: BellRing },
     { id: "notifications", href: "/notifications", label: "Notifications", icon: Bell },
     { id: "functions", href: "/functions", label: "Functions", icon: CalendarDays },
@@ -61,7 +58,9 @@ export default function Sidebar({
       return;
     }
 
-    router.push(item.href);
+    if (item.href) {
+      router.push(item.href);
+    }
 
     if (window.innerWidth <= 900) {
       onClose();
@@ -72,7 +71,6 @@ export default function Sidebar({
     <>
       <div className={`sidebar ${isOpen ? "open" : ""}`}>
         <div>
-          {/* Dynamic School Branding */}
           <div className="brand-box">
             <div className="flex flex-row items-center px-5 py-6">
               <img
@@ -97,11 +95,11 @@ export default function Sidebar({
           <div className="menu-list">
             {menuItems.map((item) => {
               const Icon = item.icon;
-              const active =
-                item.id === "logout"
-                  ? false
-                  : pathname === item.href ||
-                    pathname?.startsWith(`${item.href}/`);
+
+              const active = item.href
+                ? pathname === item.href ||
+                  pathname?.startsWith(`${item.href}/`)
+                : false;
 
               return (
                 <button
