@@ -24,7 +24,7 @@ export default function Topbar({
 
       <div className={styles.profile}>
         <div className={styles.profileContent}>
-          <h1>Welcome Headmaster</h1>
+          <h1>Welcome, {headmaster?.name || "Headmaster"}</h1>
         </div>
       </div>
 

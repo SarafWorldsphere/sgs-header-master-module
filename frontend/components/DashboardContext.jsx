@@ -71,6 +71,7 @@ export function DashboardProvider({ children }) {
   const [dashboardSummary, setDashboardSummary] = useState({});
   const [performanceData, setPerformanceData] = useState([]);
   const [pieData, setPieData] = useState([]);
+  const [dashboardOptions, setDashboardOptions] = useState({ classes: [], sections: [], subjects: [] });
   const [headmaster, setHeadmaster] = useState(null);
   const [unreadCount, setUnreadCount] = useState(null);
 
@@ -113,6 +114,7 @@ export function DashboardProvider({ children }) {
         setDashboardSummary(data.summary || {});
         setPerformanceData(Array.isArray(data.performance) ? data.performance : []);
         setPieData(Array.isArray(data.pass_fail) ? data.pass_fail : []);
+        setDashboardOptions(data.options || { classes: [], sections: [], subjects: [] });
 
         const apiProfile =
           data.headmaster && typeof data.headmaster === "object"
@@ -335,6 +337,7 @@ export function DashboardProvider({ children }) {
     dashboardSummary,
     performanceData,
     pieData,
+    dashboardOptions,
     headmaster,
     unreadCount,
     fetchTeachersForFilter,
