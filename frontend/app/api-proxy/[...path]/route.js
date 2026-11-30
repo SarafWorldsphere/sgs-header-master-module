@@ -2,7 +2,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { Readable } from "node:stream";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
+const apiBaseUrl = process.env.HEADMASTER_API_INTERNAL_URL?.replace(/\/+$/, "");
 const forwardedHeaders = [
   "accept",
   "authorization",
