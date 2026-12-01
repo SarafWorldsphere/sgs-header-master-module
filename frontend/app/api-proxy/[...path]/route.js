@@ -48,7 +48,9 @@ async function proxyRequest(request, { params }) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  const forwardedHost = request.headers.get("host");
+  const forwardedHost =
+    process.env.HEADMASTER_TENANT_HOST ||
+    request.headers.get("host");
   const forwardedHostname = forwardedHost
     ? new URL(`http://${forwardedHost.split(",")[0].trim()}`).hostname.toLowerCase()
     : null;

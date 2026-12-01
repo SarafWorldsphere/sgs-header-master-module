@@ -6,7 +6,8 @@
   "dev": "next dev --webpack",
   "build": "next build --webpack",
   "start": "next start",
-  "lint": "eslint"
+  "lint": "eslint",
+  "test:planner": "node --test tests/planner-proxy.test.mjs"
 },
   "dependencies": {
     "@saraswati/tenant-kit": "github:SarafWorldsphere/saraswati-tenant-kit#main",

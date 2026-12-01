@@ -23,53 +23,27 @@ export default function TeacherAlertsPage() {
   const [closeAlertId, setCloseAlertId] = useState(null);
   const [closeReason, setCloseReason] = useState("");
 
-  // API configuration
-  const getConfig = () => {
-    const baseUrl =
-      process.env.NEXT_PUBLIC_SYLLABUS_PLANNER_API_URL;
-
-    const token =
-      process.env.NEXT_PUBLIC_SYLLABUS_PLANNER_TOKEN;
-
-    if (!baseUrl || !token) {
-      throw new Error(
-        "Syllabus Planner API configuration is missing."
-      );
-    }
-
-    return {
-      baseUrl: baseUrl.replace(/\/$/, ""),
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-    };
-  };
-
   // Fetch open teacher alerts
   const fetchAlerts = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
-      const { baseUrl, headers } = getConfig();
-
       const response = await fetch(
-        `${baseUrl}/api/v1/teacher-alerts?status=open`,
+        "/headmaster/api-proxy/planner/teacher-alerts",
         {
           method: "GET",
-          headers,
+          headers: {
+            Authorization: `Bearer ${window.localStorage.getItem("token") || ""}`,
+            Accept: "application/json",
+          },
           cache: "no-store",
         }
       );
 
       if (!response.ok) {
-        const message = await response.text();
-
-        throw new Error(
-          `Teacher Alerts API Error ${response.status}: ${message}`
-        );
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || "Unable to load teacher alerts.");
       }
 
       const result = await response.json();
@@ -89,7 +63,8 @@ export default function TeacherAlertsPage() {
   }, []);
 
   useEffect(() => {
-    fetchAlerts();
+    const timeoutId = window.setTimeout(fetchAlerts, 0);
+    return () => window.clearTimeout(timeoutId);
   }, [fetchAlerts]);
 
   // Update alert status
@@ -102,8 +77,6 @@ export default function TeacherAlertsPage() {
     setError("");
 
     try {
-      const { baseUrl, headers } = getConfig();
-
       const body = { status };
 
       if (status === "closed" && reason.trim()) {
@@ -111,20 +84,21 @@ export default function TeacherAlertsPage() {
       }
 
       const response = await fetch(
-        `${baseUrl}/api/v1/teacher-alerts/${alertId}`,
+        `/headmaster/api-proxy/planner/teacher-alerts/${alertId}`,
         {
           method: "PATCH",
-          headers,
+          headers: {
+            Authorization: `Bearer ${window.localStorage.getItem("token") || ""}`,
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify(body),
         }
       );
 
       if (!response.ok) {
-        const message = await response.text();
-
-        throw new Error(
-          `Unable to update alert (${response.status}): ${message}`
-        );
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Unable to update teacher alert.");
       }
 
       setCloseAlertId(null);
