@@ -72,6 +72,45 @@ function matchesTeacherSearch(teacher, query) {
   return fields.some((value) => normalizeSearchValue(value).includes(query));
 }
 
+function TeacherAssignments({ assignments }) {
+  const assignmentGroups = getAssignmentGroups(assignments);
+
+  if (assignmentGroups.length === 0) {
+    return <span className="teacher-no-assignments">No assignments</span>;
+  }
+
+  return (
+    <div className="teacher-assignment-list">
+      {assignmentGroups.map((group) => {
+        const section = group.section
+          ? (/^section\b/i.test(group.section)
+            ? group.section
+            : `Section ${group.section}`)
+          : "";
+        return (
+          <div
+            className="teacher-assignment"
+            key={`${group.classId}-${group.section}`}
+          >
+            <span className="teacher-assignment-text">
+              <strong>{group.className}</strong>
+              {section && <span> - {section}</span>}
+              {group.subjects.length > 0 && (
+                <span> : {group.subjects.join(", ")}</span>
+              )}
+              {group.isClassTeacher && (
+                <span className="teacher-class-teacher">
+                  {" "}(Class Teacher)
+                </span>
+              )}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function TeachersSection({
   teachers = [],
   totalCount,
@@ -203,54 +242,59 @@ export default function TeachersSection({
                 <td colSpan="5">No teachers found</td>
               </tr>
             ) : (
-              displayedTeachers.map((teacher) => {
-                const assignmentGroups = getAssignmentGroups(teacher.assignments);
-                return (
-                  <tr key={teacher.teacher_id}>
-                    <td>{teacher.teacher_id}</td>
-                    <td>{teacher.full_name || "-"}</td>
-                    <td>{teacher.role || "-"}</td>
-                    <td>
-                      {assignmentGroups.length === 0 ? (
-                        <span className="teacher-no-assignments">No assignments</span>
-                      ) : (
-                        <div className="teacher-assignment-list">
-                          {assignmentGroups.map((group) => {
-                            const section = group.section
-                              ? (/^section\b/i.test(group.section)
-                                ? group.section
-                                : `Section ${group.section}`)
-                              : "";
-                            return (
-                              <div
-                                className="teacher-assignment"
-                                key={`${group.classId}-${group.section}`}
-                              >
-                                <span className="teacher-assignment-text">
-                                  <strong>{group.className}</strong>
-                                  {section && <span> - {section}</span>}
-                                  {group.subjects.length > 0 && (
-                                    <span> : {group.subjects.join(", ")}</span>
-                                  )}
-                                  {group.isClassTeacher && (
-                                    <span className="teacher-class-teacher">
-                                      {" "}(Class Teacher)
-                                    </span>
-                                  )}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </td>
-                    <td>{teacher.phone || "-"}</td>
-                  </tr>
-                );
-              })
+              displayedTeachers.map((teacher) => (
+                <tr key={teacher.teacher_id}>
+                  <td>{teacher.teacher_id}</td>
+                  <td>{teacher.full_name || "-"}</td>
+                  <td>{teacher.role || "-"}</td>
+                  <td><TeacherAssignments assignments={teacher.assignments} /></td>
+                  <td>{teacher.phone || "-"}</td>
+                </tr>
+              ))
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="teachers-mobile-list" aria-label="Teachers">
+        {filterLoading ? (
+          <p className="teacher-mobile-state">Loading teachers...</p>
+        ) : displayedTeachers.length === 0 ? (
+          <p className="teacher-mobile-state">No teachers found</p>
+        ) : (
+          displayedTeachers.map((teacher) => (
+            <article className="teacher-mobile-card" key={teacher.teacher_id}>
+              <div className="teacher-mobile-card-heading">
+                <div className="teacher-mobile-name">
+                  <span className="teacher-mobile-label">Teacher Name</span>
+                  <h3>{teacher.full_name || "-"}</h3>
+                </div>
+                <div className="teacher-mobile-id">
+                  <span className="teacher-mobile-label">Teacher ID</span>
+                  <strong>{teacher.teacher_id}</strong>
+                </div>
+              </div>
+
+              <div className="teacher-mobile-details">
+                <div>
+                  <span className="teacher-mobile-label">Role</span>
+                  <span>{teacher.role || "-"}</span>
+                </div>
+                <div>
+                  <span className="teacher-mobile-label">Phone Number</span>
+                  <span className="teacher-mobile-phone">{teacher.phone || "-"}</span>
+                </div>
+              </div>
+
+              <div className="teacher-mobile-assignments">
+                <span className="teacher-mobile-label">
+                  Assigned Classes &amp; Subjects
+                </span>
+                <TeacherAssignments assignments={teacher.assignments} />
+              </div>
+            </article>
+          ))
+        )}
       </div>
     </div>
   );
