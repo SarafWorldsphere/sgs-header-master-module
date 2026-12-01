@@ -22,7 +22,9 @@ const geistMono = Geist_Mono({
 
 async function getSchoolConfig() {
   const requestHeaders = await headers();
-  const host = requestHeaders.get("host")?.split(":")[0];
+  const host =
+    process.env.HEADMASTER_TENANT_HOST ||
+    requestHeaders.get("host")?.split(":")[0];
 
   const apiUrl = new URL(
     `${process.env.HEADMASTER_API_INTERNAL_URL}/school`

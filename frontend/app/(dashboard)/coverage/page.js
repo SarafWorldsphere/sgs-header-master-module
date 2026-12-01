@@ -20,35 +20,23 @@ export default function CoveragePage() {
     setError("");
 
     try {
-      const baseUrl =
-        process.env.NEXT_PUBLIC_SYLLABUS_PLANNER_API_URL;
-      const token =
-        process.env.NEXT_PUBLIC_SYLLABUS_PLANNER_TOKEN;
-
-      if (!baseUrl || !token) {
-        throw new Error("Syllabus Planner API configuration is missing.");
-      }
-
-      const response = await fetch(
-        `${baseUrl}/api/v1/coverage`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-          signal,
-        }
-      );
+      const response = await fetch("/headmaster/api-proxy/planner/coverage", {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${window.localStorage.getItem("token") || ""}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal,
+      });
 
       if (!response.ok) {
-        throw new Error(
-          `Coverage API Error ${response.status}: ${await response.text()}`
-        );
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || "Unable to load coverage data.");
       }
 
       const result = await response.json();
-      setCoverage(Array.isArray(result.items) ? result.items : []);
+      setCoverage(Array.isArray(result.items) ? result.items : Array.isArray(result) ? result : []);
     } catch (err) {
       if (err.name !== "AbortError") {
         setError(err.message || "Unable to load coverage data.");
@@ -66,15 +54,6 @@ export default function CoveragePage() {
     setDetailLoading(true);
 
     try {
-      const baseUrl =
-        process.env.NEXT_PUBLIC_SYLLABUS_PLANNER_API_URL;
-      const token =
-        process.env.NEXT_PUBLIC_SYLLABUS_PLANNER_TOKEN;
-
-      if (!baseUrl || !token) {
-        throw new Error("Syllabus Planner API configuration is missing.");
-      }
-
       const params = new URLSearchParams({
         class_id: String(item.class_id),
         subject_id: String(item.subject_id),
@@ -86,20 +65,20 @@ export default function CoveragePage() {
       }
 
       const response = await fetch(
-        `${baseUrl}/api/v1/coverage/detail?${params.toString()}`,
+        `/headmaster/api-proxy/planner/coverage/detail?${params.toString()}`,
         {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${window.localStorage.getItem("token") || ""}`,
             Accept: "application/json",
           },
+          cache: "no-store",
         }
       );
 
       if (!response.ok) {
-        throw new Error(
-          `Coverage Detail API Error ${response.status}: ${await response.text()}`
-        );
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || "Unable to load topic details.");
       }
 
       const result = await response.json();
@@ -113,10 +92,14 @@ export default function CoveragePage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      fetchCoverage(controller.signal);
+    }, 0);
 
-    fetchCoverage(controller.signal);
-
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [fetchCoverage]);
 
   // Close popup using Escape key
