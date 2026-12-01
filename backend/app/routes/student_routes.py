@@ -17,17 +17,33 @@ router = APIRouter()
 @router.get("/classes")
 def get_student_classes(db: Session = Depends(get_db)):
     query = """
+        WITH active_classes AS (
+            SELECT class_id, MIN(TRIM(class_name)) AS class_name
+            FROM public.class_master
+            WHERE tenant_id = :tenant_id
+              AND record_status = 'Active'
+              AND class_id IS NOT NULL
+              AND NULLIF(TRIM(class_name), '') IS NOT NULL
+            GROUP BY class_id
+        ),
+        active_sections AS (
+            SELECT DISTINCT
+                class_id,
+                NULLIF(TRIM(section_name), '') AS section_name
+            FROM public.class_master
+            WHERE tenant_id = :tenant_id
+              AND record_status = 'Active'
+              AND class_id IS NOT NULL
+              AND NULLIF(TRIM(section_name), '') IS NOT NULL
+        )
         SELECT
-            class_id,
-            class_name,
-            section_name,
-            academic_year
-        FROM class_master
-        WHERE tenant_id = :tenant_id
-          AND record_status = 'Active'
-          AND class_name IS NOT NULL
-          AND TRIM(class_name) <> ''
-        ORDER BY class_name, section_name;
+            c.class_id,
+            c.class_name,
+            s.section_name
+        FROM active_classes c
+        LEFT JOIN active_sections s
+          ON s.class_id = c.class_id
+        ORDER BY c.class_name, c.class_id, s.section_name;
     """
 
     result = db.execute(
@@ -42,6 +58,7 @@ def get_student_classes(db: Session = Depends(get_db)):
 # ===================== UNIFIED EXAM & WEEKLY TEST OPTIONS =====================
 @router.get("/exams")
 def get_available_exams(db: Session = Depends(get_db)):
+    tenant_id = current_school().tenant_id
     query = text("""
         SELECT
             'EXAM'::text AS option_type,
@@ -56,6 +73,13 @@ def get_available_exams(db: Session = Depends(get_db)):
         WHERE e.exam_id IS NOT NULL
           AND e.exam_name IS NOT NULL
           AND TRIM(e.exam_name) <> ''
+          AND EXISTS (
+              SELECT 1
+              FROM public.assessments a
+              WHERE a.tenant_id = :tenant_id
+                AND a.exam_id = e.exam_id
+                AND a.record_status = 'Active'
+          )
 
         UNION ALL
 
@@ -69,16 +93,24 @@ def get_available_exams(db: Session = Depends(get_db)):
             NULL::bigint AS assessment_id,
             NULL::text AS subject
         FROM public.assessments a
-        WHERE a.exam_id IS NULL
+        WHERE a.tenant_id = :tenant_id
+          AND a.exam_id IS NULL
           AND a.class_id IS NOT NULL
           AND a.record_status = 'Active'
           AND a.assessment_id IS NOT NULL
+          AND EXISTS (
+              SELECT 1
+              FROM public.class_master c
+              WHERE c.tenant_id = a.tenant_id
+                AND c.class_id = a.class_id
+                AND c.record_status = 'Active'
+          )
         HAVING COUNT(*) > 0
 
         ORDER BY assessment_date DESC NULLS LAST, option_name;
     """)
 
-    rows = db.execute(query).mappings().all()
+    rows = db.execute(query, {"tenant_id": tenant_id}).mappings().all()
     return [dict(row) for row in rows]
 
 
@@ -97,20 +129,54 @@ def get_students(
             s.full_name,
             s.class_id,
             c.class_name,
-            COALESCE(
-                NULLIF(TRIM(s.section), ''),
-                c.section_name
-            ) AS section_name,
+            c.section_name,
             s.roll_no,
             s.student_phone,
             s.student_email AS email_id,
+            s.is_active,
+            COALESCE(NULLIF(TRIM(parent.parent_name), ''), '-') AS parent_name,
+            COALESCE(NULLIF(TRIM(parent.parent_phone::text), ''), '-') AS parent_phone,
             s.record_status
         FROM student_master s
-        LEFT JOIN class_master c
-            ON s.tenant_id = c.tenant_id
-           AND s.class_id = c.class_id
+        LEFT JOIN LATERAL (
+            SELECT
+                MIN(cm.class_name) AS class_name,
+                CASE
+                    WHEN NULLIF(TRIM(s.section), '') IS NOT NULL THEN
+                        MIN(NULLIF(TRIM(cm.section_name), '')) FILTER (
+                            WHERE LOWER(TRIM(cm.section_name)) =
+                                  LOWER(TRIM(s.section))
+                        )
+                    WHEN COUNT(DISTINCT NULLIF(TRIM(cm.section_name), '')) = 1 THEN
+                        MIN(NULLIF(TRIM(cm.section_name), ''))
+                    ELSE NULL
+                END AS section_name
+            FROM class_master cm
+            WHERE cm.tenant_id = s.tenant_id
+              AND cm.class_id = s.class_id
+              AND cm.record_status = 'Active'
+        ) c ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT p.full_name AS parent_name, p.phone AS parent_phone
+            FROM parent_student_map psm
+            JOIN parent_master p
+              ON p.tenant_id = psm.tenant_id
+             AND p.parent_id = psm.parent_id
+            WHERE psm.tenant_id = s.tenant_id
+              AND psm.student_id = s.student_id
+            ORDER BY
+                CASE LOWER(COALESCE(psm.relationship_type, ''))
+                    WHEN 'parent' THEN 0
+                    WHEN 'guardian' THEN 1
+                    ELSE 2
+                END,
+                psm.id,
+                p.parent_id
+            LIMIT 1
+        ) parent ON TRUE
         WHERE s.tenant_id = :tenant_id
           AND s.record_status = 'Active'
+          AND s.is_active = TRUE
           AND s.full_name IS NOT NULL
           AND TRIM(s.full_name) <> ''
           AND (
@@ -120,10 +186,7 @@ def get_students(
           AND (
               CAST(:section AS TEXT) IS NULL
               OR TRIM(
-                  COALESCE(
-                      NULLIF(TRIM(s.section), ''),
-                      c.section_name
-                  )
+                  c.section_name
               ) = TRIM(:section)
           )
         ORDER BY c.class_name, section_name, s.admission_no;
@@ -196,15 +259,36 @@ def get_student_assessment_report(
     ),
     db: Session = Depends(get_db),
 ):
+    tenant_id = current_school().tenant_id
+
     # 1. Verify active student and get class_id
     student = db.execute(
         text("""
-            SELECT student_id, class_id
-            FROM public.student_master
-            WHERE student_id = :student_id
-              AND record_status = 'Active'
+            SELECT s.student_id, s.class_id, class_scope.section_name AS section
+            FROM public.student_master s
+            LEFT JOIN LATERAL (
+                SELECT
+                    CASE
+                        WHEN NULLIF(TRIM(s.section), '') IS NOT NULL THEN
+                            MIN(NULLIF(TRIM(cm.section_name), '')) FILTER (
+                                WHERE LOWER(TRIM(cm.section_name)) =
+                                      LOWER(TRIM(s.section))
+                            )
+                        WHEN COUNT(DISTINCT NULLIF(TRIM(cm.section_name), '')) = 1 THEN
+                            MIN(NULLIF(TRIM(cm.section_name), ''))
+                        ELSE NULL
+                    END AS section_name
+                FROM public.class_master cm
+                WHERE cm.tenant_id = s.tenant_id
+                  AND cm.class_id = s.class_id
+                  AND cm.record_status = 'Active'
+            ) class_scope ON TRUE
+            WHERE s.tenant_id = :tenant_id
+              AND s.student_id = :student_id
+              AND s.record_status = 'Active'
+              AND s.is_active = TRUE
         """),
-        {"student_id": student_id},
+        {"tenant_id": tenant_id, "student_id": student_id},
     ).mappings().first()
 
     if not student:
@@ -251,13 +335,22 @@ def get_student_assessment_report(
 
         INNER JOIN public.assessment_results AS r
             ON r.assessment_id = a.assessment_id
+           AND r.tenant_id = a.tenant_id
 
         LEFT JOIN public.exam_master AS e
             ON e.exam_id = a.exam_id
 
         WHERE r.student_id = :student_id
+          AND a.tenant_id = :tenant_id
           AND a.record_status = 'Active'
           AND r.record_status = 'Active'
+          AND (
+              NULLIF(TRIM(a.section), '') IS NULL
+              OR (
+                  NULLIF(TRIM(:student_section), '') IS NOT NULL
+                  AND LOWER(TRIM(a.section)) = LOWER(TRIM(:student_section))
+              )
+          )
 
           -- Only the student's current class, plus genuine
           -- historical rows in the unfiltered ALL report.
@@ -329,8 +422,10 @@ def get_student_assessment_report(
     rows = db.execute(
         query,
         {
+            "tenant_id": tenant_id,
             "student_id": student_id,
             "student_class_id": student["class_id"],
+            "student_section": student["section"],
             "month": month,
             "year": year,
             "subject": subject,
@@ -422,17 +517,23 @@ def get_consolidated_subjects(
             sm.subject_name,
             sm.class_id
         FROM public.subject_master sm
-        INNER JOIN public.assessments a
-            ON LOWER(TRIM(a.subject)) = LOWER(TRIM(sm.subject_name))
-        WHERE sm.record_status = 'Active'
-          AND a.record_status = 'Active'
+        INNER JOIN public.class_master c
+            ON c.tenant_id = sm.tenant_id
+           AND c.class_id = sm.class_id
+           AND c.record_status = 'Active'
+        WHERE sm.tenant_id = :tenant_id
+          AND sm.record_status = 'Active'
+          AND sm.class_id IS NOT NULL
           AND (CAST(:class_id AS BIGINT) IS NULL OR sm.class_id = :class_id)
         ORDER BY sm.subject_name
     """)
 
     rows = db.execute(
         query,
-        {"class_id": class_id},
+        {
+            "tenant_id": current_school().tenant_id,
+            "class_id": class_id,
+        },
     ).mappings().all()
 
     return [dict(row) for row in rows]
@@ -487,7 +588,6 @@ def get_consolidated_report(
                 ) AS class_name,
 
                 COALESCE(
-                    NULLIF(TRIM(s.section), ''),
                     NULLIF(TRIM(c.section_name), ''),
                     NULLIF(TRIM(a.section), ''),
                     'Unknown'
@@ -519,17 +619,48 @@ def get_consolidated_report(
             FROM public.assessments a
 
             INNER JOIN public.assessment_results r
-                ON r.assessment_id = a.assessment_id
+                ON r.tenant_id = a.tenant_id
+               AND r.assessment_id = a.assessment_id
 
             INNER JOIN public.student_master s
-                ON s.student_id = r.student_id
+                ON s.tenant_id = r.tenant_id
+               AND s.student_id = r.student_id
 
-            LEFT JOIN public.class_master c
-                ON c.class_id = s.class_id
+            LEFT JOIN LATERAL (
+                SELECT
+                    MIN(cm.class_name) AS class_name,
+                    CASE
+                        WHEN NULLIF(TRIM(s.section), '') IS NOT NULL THEN
+                            MIN(NULLIF(TRIM(cm.section_name), '')) FILTER (
+                                WHERE LOWER(TRIM(cm.section_name)) =
+                                      LOWER(TRIM(s.section))
+                            )
+                        WHEN COUNT(DISTINCT NULLIF(TRIM(cm.section_name), '')) = 1 THEN
+                            MIN(NULLIF(TRIM(cm.section_name), ''))
+                        ELSE NULL
+                    END AS section_name
+                FROM public.class_master cm
+                WHERE cm.tenant_id = s.tenant_id
+                  AND cm.class_id = s.class_id
+                  AND cm.record_status = 'Active'
+            ) c ON TRUE
 
-            WHERE a.record_status = 'Active'
+            WHERE a.tenant_id = :tenant_id
+              AND a.record_status = 'Active'
               AND r.record_status = 'Active'
               AND s.record_status = 'Active'
+              AND s.is_active = TRUE
+              AND (
+                  a.class_id = s.class_id
+                  OR (a.class_id IS NULL AND a.exam_id IS NULL)
+              )
+              AND (
+                  NULLIF(TRIM(a.section), '') IS NULL
+                  OR (
+                      c.section_name IS NOT NULL
+                      AND LOWER(TRIM(a.section)) = LOWER(TRIM(c.section_name))
+                  )
+              )
 
               AND (
                   CAST(:month AS INTEGER) IS NULL
@@ -544,9 +675,7 @@ def get_consolidated_report(
                   CAST(:section AS TEXT) IS NULL
                   OR TRIM(
                       COALESCE(
-                          NULLIF(TRIM(s.section), ''),
                           NULLIF(TRIM(c.section_name), ''),
-                          NULLIF(TRIM(a.section), ''),
                           'Unknown'
                       )
                   ) = TRIM(:section)
@@ -575,6 +704,7 @@ def get_consolidated_report(
     """
 
     params = {
+        "tenant_id": current_school().tenant_id,
         "month": month,
         "year": year,
         "class_id": class_id,
@@ -591,7 +721,7 @@ def get_consolidated_report(
                 detail="class_id is required for MATRIX reports",
             )
 
-        # Fetch all active students in the selected class/section.
+        # Include every active student, including students with no valid marks.
         students_query = text("""
             SELECT
                 s.student_id,
@@ -601,25 +731,40 @@ def get_consolidated_report(
                     NULLIF(TRIM(s.admission_no::text), ''),
                     s.student_id::text
                 ) AS roll_number,
-                COALESCE(
-                    NULLIF(TRIM(s.section), ''),
-                    NULLIF(TRIM(c.section_name), ''),
-                    'Unknown'
-                ) AS section_name
+                c.section_name
             FROM public.student_master s
-            LEFT JOIN public.class_master c
-                ON c.class_id = s.class_id
-            WHERE s.record_status = 'Active'
+            LEFT JOIN LATERAL (
+                SELECT
+                    CASE
+                        WHEN NULLIF(TRIM(s.section), '') IS NOT NULL THEN
+                            MIN(NULLIF(TRIM(cm.section_name), '')) FILTER (
+                                WHERE LOWER(TRIM(cm.section_name)) =
+                                      LOWER(TRIM(s.section))
+                            )
+                        WHEN COUNT(DISTINCT NULLIF(TRIM(cm.section_name), '')) = 1 THEN
+                            MIN(NULLIF(TRIM(cm.section_name), ''))
+                        ELSE NULL
+                    END AS section_name
+                FROM public.class_master cm
+                WHERE cm.tenant_id = s.tenant_id
+                  AND cm.class_id = s.class_id
+                  AND cm.record_status = 'Active'
+            ) c ON TRUE
+            WHERE s.tenant_id = :tenant_id
+              AND s.record_status = 'Active'
+              AND s.is_active = TRUE
               AND s.class_id = :class_id
+              AND EXISTS (
+                  SELECT 1
+                  FROM public.class_master active_class
+                  WHERE active_class.tenant_id = s.tenant_id
+                    AND active_class.class_id = s.class_id
+                    AND active_class.record_status = 'Active'
+                    AND NULLIF(TRIM(active_class.class_name), '') IS NOT NULL
+              )
               AND (
                     CAST(:section AS TEXT) IS NULL
-                    OR TRIM(
-                        COALESCE(
-                            NULLIF(TRIM(s.section), ''),
-                            NULLIF(TRIM(c.section_name), ''),
-                            'Unknown'
-                        )
-                    ) = TRIM(:section)
+                    OR LOWER(TRIM(c.section_name)) = LOWER(TRIM(:section))
               )
             ORDER BY
                 s.full_name,
@@ -629,6 +774,7 @@ def get_consolidated_report(
         students = db.execute(
             students_query,
             {
+                "tenant_id": params["tenant_id"],
                 "class_id": class_id,
                 "section": section,
             },
@@ -649,146 +795,115 @@ def get_consolidated_report(
             params,
         ).mappings().all()
 
-        # One maximum-mark entry per assessment.
-        assessment_max = {}
-        subject_assessments = {}
-
-        for row in matrix_rows:
-            assessment_id_value = row["assessment_id"]
-            subject_name = row["subject"]
-
-            assessment_max[assessment_id_value] = {
-                "subject": subject_name,
-                "max_marks": float(row["max_marks"] or 0),
-            }
-
-            subject_assessments.setdefault(
-                subject_name, set()
-            ).add(assessment_id_value)
-
-        subjects = sorted(subject_assessments.keys())
-
-        # Calculate maximum marks per subject from actual assessments.
-        subject_max_marks = {}
-
-        for subject_name, assessment_ids in subject_assessments.items():
-            subject_max_marks[subject_name] = round(
-                sum(
-                    assessment_max[assessment_id_value]["max_marks"]
-                    for assessment_id_value in assessment_ids
-                ),
-                2,
-            )
-
-        # Prepare one result row per student.
-        student_results = {}
-
-        for student in students:
-            student_id_value = student["student_id"]
-
-            student_results[student_id_value] = {
-                "student_id": student_id_value,
+        student_results = {
+            student["student_id"]: {
+                "student_id": student["student_id"],
                 "student_name": student["student_name"],
                 "roll_number": student["roll_number"],
                 "section": student["section_name"],
-                "subjects": {
-                    subject_name: {
-                        "obtained": 0.0,
-                        "max_marks": subject_max_marks[subject_name],
-                    }
-                    for subject_name in subjects
-                },
+                "assessment_records": [],
             }
+            for student in students
+        }
 
-        # Sum obtained marks across the selected month's assessments.
+        subject_names = {}
         for row in matrix_rows:
-            student_id_value = row["student_id"]
-            subject_name = row["subject"]
-
-            if student_id_value not in student_results:
-                continue
-
-            # Absent/null marks do not add to obtained marks.
+            student_result = student_results.get(row["student_id"])
             if (
-                row["is_absent"] is True
+                student_result is None
+                or row["is_absent"] is True
                 or row["marks_obtained"] is None
             ):
                 continue
 
-            student_results[student_id_value]["subjects"][
-                subject_name
-            ]["obtained"] += float(row["marks_obtained"])
+            marks = float(row["marks_obtained"])
+            maximum = float(row["max_marks"] or 0)
+            if maximum <= 0:
+                continue
+
+            subject_name = str(row["subject"] or "").strip() or "Unknown"
+            subject_key = subject_name.casefold()
+            subject_names.setdefault(subject_key, subject_name)
+            student_result["assessment_records"].append({
+                "assessment_id": row["assessment_id"],
+                "assessment_name": row["assessment_name"],
+                "assessment_type": row["assessment_type"],
+                "assessment_date": row["assessment_date"],
+                "subject": subject_name,
+                "marks_obtained": marks,
+                "max_marks": maximum,
+                "percentage": round(marks / maximum * 100, 2),
+            })
 
         results = []
-
         for student_result in student_results.values():
-            total_obtained = 0.0
-            total_max_marks = 0.0
-            subject_values = {}
+            records = student_result["assessment_records"]
+            total_obtained = sum(record["marks_obtained"] for record in records)
+            total_maximum = sum(record["max_marks"] for record in records)
+            subject_groups = {}
 
-            for subject_name in subjects:
-                obtained = round(
-                    student_result["subjects"][subject_name]["obtained"],
-                    2,
+            for record in records:
+                subject_key = record["subject"].casefold()
+                subject_group = subject_groups.setdefault(
+                    subject_key,
+                    {
+                        "subject_name": subject_names[subject_key],
+                        "obtained": 0.0,
+                        "max_marks": 0.0,
+                        "assessment_ids": [],
+                        "passed": 0,
+                        "failed": 0,
+                    },
                 )
-                maximum = subject_max_marks[subject_name]
+                subject_group["obtained"] += record["marks_obtained"]
+                subject_group["max_marks"] += record["max_marks"]
+                subject_group["assessment_ids"].append(record["assessment_id"])
+                if record["percentage"] >= 35:
+                    subject_group["passed"] += 1
+                else:
+                    subject_group["failed"] += 1
 
-                subject_values[subject_name] = {
+            subjects = {}
+            for subject_group in subject_groups.values():
+                obtained = round(subject_group["obtained"], 2)
+                maximum = round(subject_group["max_marks"], 2)
+                subjects[subject_group["subject_name"]] = {
                     "obtained": obtained,
                     "max_marks": maximum,
                     "display": f"{obtained:g}/{maximum:g}",
+                    "percentage": round(obtained / maximum * 100, 2),
+                    "assessment_count": len(subject_group["assessment_ids"]),
+                    "assessment_ids": subject_group["assessment_ids"],
+                    "passed": subject_group["passed"],
+                    "failed": subject_group["failed"],
                 }
 
-                total_obtained += obtained
-                total_max_marks += maximum
-
-            total_obtained = round(total_obtained, 2)
-            total_max_marks = round(total_max_marks, 2)
-
-            percentage = (
-                round(total_obtained / total_max_marks * 100, 2)
-                if total_max_marks > 0
-                else None
-            )
-
-            results.append({
-                "student_id": student_result["student_id"],
-                "student_name": student_result["student_name"],
-                "roll_number": student_result["roll_number"],
-                "section": student_result["section"],
-                "subjects": subject_values,
-                "total_obtained": total_obtained,
-                "total_max_marks": total_max_marks,
+            student_result.update({
+                "subjects": subjects,
+                "has_data": bool(records),
+                "assessment_count": len(records),
+                "total_obtained": round(total_obtained, 2) if records else None,
+                "total_max_marks": round(total_maximum, 2) if records else None,
                 "total_display": (
-                    f"{total_obtained:g}/{total_max_marks:g}"
+                    f"{total_obtained:g}/{total_maximum:g}" if records else None
                 ),
-                "percentage": percentage,
+                "percentage": (
+                    round(total_obtained / total_maximum * 100, 2)
+                    if total_maximum > 0 else None
+                ),
+                "rank": None,
             })
+            results.append(student_result)
 
-        # Highest percentage first; equal percentages use total marks.
         results.sort(
             key=lambda item: (
                 item["percentage"] is not None,
-                item["percentage"] or 0,
-                item["total_obtained"],
+                item["percentage"] if item["percentage"] is not None else -1,
+                item["student_name"] or "",
             ),
             reverse=True,
         )
-
-        previous_score = None
-        current_rank = 0
-
-        for position, result in enumerate(results, start=1):
-            score = (
-                result["percentage"],
-                result["total_obtained"],
-            )
-
-            if score != previous_score:
-                current_rank = position
-                previous_score = score
-
-            result["rank"] = current_rank
+        subjects = sorted(subject_names.values(), key=str.casefold)
 
         return {
             "view": view,
@@ -967,6 +1082,7 @@ def get_student_details(
     student_id: int,
     db: Session = Depends(get_db)
 ):
+    tenant_id = current_school().tenant_id
     student_query = """
         SELECT
             s.student_id,
@@ -974,26 +1090,40 @@ def get_student_details(
             s.full_name,
             s.class_id,
             c.class_name,
-            COALESCE(
-                NULLIF(TRIM(s.section), ''),
-                c.section_name
-            ) AS section_name,
+            c.section_name,
             s.roll_no,
             s.student_phone,
             s.student_email AS email_id,
             s.record_status
         FROM student_master s
-        LEFT JOIN class_master c
-            ON s.tenant_id = c.tenant_id
-           AND s.class_id = c.class_id
+        LEFT JOIN LATERAL (
+            SELECT
+                MIN(cm.class_name) AS class_name,
+                CASE
+                    WHEN NULLIF(TRIM(s.section), '') IS NOT NULL THEN
+                        MIN(NULLIF(TRIM(cm.section_name), '')) FILTER (
+                            WHERE LOWER(TRIM(cm.section_name)) =
+                                  LOWER(TRIM(s.section))
+                        )
+                    WHEN COUNT(DISTINCT NULLIF(TRIM(cm.section_name), '')) = 1 THEN
+                        MIN(NULLIF(TRIM(cm.section_name), ''))
+                    ELSE NULL
+                END AS section_name
+            FROM class_master cm
+            WHERE cm.tenant_id = s.tenant_id
+              AND cm.class_id = s.class_id
+              AND cm.record_status = 'Active'
+        ) c ON TRUE
         WHERE s.tenant_id = :tenant_id
-          AND s.student_id = :student_id;
+          AND s.student_id = :student_id
+          AND s.record_status = 'Active'
+          AND s.is_active = TRUE;
     """
 
     student = db.execute(
         text(student_query),
         {
-            "tenant_id": current_school().tenant_id,
+            "tenant_id": tenant_id,
             "student_id": student_id,
         }
     ).mappings().first()
@@ -1015,13 +1145,20 @@ def get_student_details(
            AND spm.parent_id = p.parent_id
         WHERE spm.tenant_id = :tenant_id
           AND spm.student_id = :student_id
-        ORDER BY spm.id;
+        ORDER BY
+            CASE LOWER(COALESCE(spm.relationship_type, ''))
+                WHEN 'parent' THEN 0
+                WHEN 'guardian' THEN 1
+                ELSE 2
+            END,
+            spm.id,
+            p.parent_id;
     """
 
     parents = db.execute(
         text(parent_query),
         {
-            "tenant_id": current_school().tenant_id,
+            "tenant_id": tenant_id,
             "student_id": student_id,
         }
     ).mappings().all()

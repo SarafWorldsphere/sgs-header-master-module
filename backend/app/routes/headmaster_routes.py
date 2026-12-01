@@ -91,25 +91,34 @@ def assignment(
 # GET: Student Count for Selected Class and Section
 @router.get("/academic-analytics/student-count")
 def get_student_count(
-    class_name: str = Query(...),
+    class_name: str | None = None,
     section_name: str = Query(...),
+    class_id: int | None = Query(default=None, gt=0),
     db: Session = Depends(get_db)
 ):
+    if class_id is None and not class_name:
+        raise HTTPException(
+            status_code=400,
+            detail="class_id or class_name is required",
+        )
     return get_class_student_count(
         db=db,
         class_name=class_name,
-        section_name=section_name
+        section_name=section_name,
+        class_id=class_id,
     )
 
 
 # GET: Available Subjects for Selected Class
 @router.get("/academic-analytics/subjects")
 def get_subjects(
-    class_name: str = Query(...),
+    class_id: int | None = Query(default=None, gt=0),
+    class_name: str | None = None,
     db: Session = Depends(get_db)
 ):
     return get_academic_analytics_subjects(
         db=db,
+        class_id=class_id,
         class_name=class_name
     )
 

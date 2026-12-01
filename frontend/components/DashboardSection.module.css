@@ -292,8 +292,15 @@
 .classChart {
   width: 100%;
   min-width: 0;
-  min-height: 220px;
-  height: 260px;
+  min-height: 230px;
+}
+
+.classChartScroll {
+  max-height: 350px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(129, 140, 248, 0.45) rgba(15, 23, 42, 0.3);
+  scrollbar-width: thin;
 }
 
 .chartNote {
@@ -420,18 +427,6 @@
   height: 270px;
 }
 
-.classChart {
-  height: 230px;
-}
-
-.classDrilldown {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 8px;
-}
-
-.classButton,
 .applyButton,
 .clearButton,
 .pagination button {
@@ -445,11 +440,6 @@
   cursor: pointer;
 }
 
-.classButton {
-  padding: 7px 10px;
-}
-
-.classButtonActive,
 .applyButton {
   border-color: rgba(129, 140, 248, 0.55);
   background: rgba(99, 102, 241, 0.24);
@@ -477,6 +467,140 @@
 
 .sectionRow strong {
   color: #f1f5f9;
+}
+
+.classSelect {
+  position: relative;
+  min-width: 190px;
+  color: #9eabc5;
+  font-size: 10px;
+}
+
+.classSelect summary {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  background: #1b2546;
+  color: #e2e8f0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.classSelect summary::-webkit-details-marker {
+  display: none;
+}
+
+.classSelect summary::after {
+  content: "+";
+  color: #9eabc5;
+  font-size: 14px;
+}
+
+.classSelect[open] summary::after {
+  content: "-";
+}
+
+.classSelect summary strong {
+  color: #9eabc5;
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.classSelect:focus-within summary {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.17);
+}
+
+.classSelectMenu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  width: min(290px, calc(100vw - 40px));
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  background: #111a32;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.classSearch input {
+  width: 100%;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 7px;
+  outline: none;
+  background: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 11px;
+}
+
+.classSearch input:focus-visible {
+  border-color: #818cf8;
+}
+
+.classSelectActions {
+  display: flex;
+  gap: 8px;
+}
+
+.classSelectActions button {
+  padding: 5px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.classOptionList {
+  display: grid;
+  max-height: 220px;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.classOption {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 7px 5px;
+  border-radius: 6px;
+  color: #dbeafe;
+  cursor: pointer;
+}
+
+.classOption:hover {
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.classOption input {
+  accent-color: #818cf8;
+}
+
+.classOption small {
+  grid-column: 2;
+  color: #fbbf24;
+  font-size: 9px;
+}
+
+.classSelectEmpty {
+  padding: 8px 5px;
+  color: #9eabc5;
+  font-size: 11px;
 }
 
 .tagline {
@@ -673,8 +797,15 @@
     gap: 10px;
   }
 
-  .classChart {
-    height: 240px;
+  .classSelect {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .classSelectMenu {
+    right: auto;
+    left: 0;
+    width: min(290px, calc(100vw - 50px));
   }
 
   .trendChart,

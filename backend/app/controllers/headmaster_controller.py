@@ -76,29 +76,59 @@ IMPORTANT FORMAT RULES:
 # ==================================================
 # NEW: GET CLASS & SECTION METADATA
 # ==================================================
-def get_class_student_count(db: Session, class_name: str, section_name: str):
+def get_class_student_count(
+    db: Session,
+    class_name: str | None,
+    section_name: str,
+    class_id: int | None = None,
+):
     try:
         tenant_id = current_school().tenant_id
+        class_filter = "AND c.class_id = :class_id" if class_id is not None else (
+            "AND LOWER(TRIM(c.class_name)) = LOWER(TRIM(:class_name))"
+        )
+        params = {
+            "tenant_id": tenant_id,
+            "section_name": section_name,
+        }
+        if class_id is not None:
+            params["class_id"] = class_id
+        else:
+            params["class_name"] = class_name
 
         count = db.execute(
             text("""
                 SELECT COUNT(DISTINCT s.student_id)
                 FROM public.student_master s
-                LEFT JOIN public.class_master c
-                    ON c.class_id = s.class_id
-                   AND c.tenant_id = s.tenant_id
                 WHERE s.tenant_id = :tenant_id
-                  AND COALESCE(s.record_status, 'Active') = 'Active'
-                  AND LOWER(TRIM(COALESCE(s.class_name, c.class_name))) =
-                      LOWER(TRIM(:class_name))
-                  AND LOWER(TRIM(COALESCE(s.section, c.section_name))) =
-                      LOWER(TRIM(:section_name))
-            """),
-            {
-                "tenant_id": tenant_id,
-                "class_name": class_name,
-                "section_name": section_name
-            }
+                  AND s.record_status = 'Active'
+                  AND s.is_active = TRUE
+                  AND EXISTS (
+                      SELECT 1
+                      FROM public.class_master c
+                      WHERE c.tenant_id = s.tenant_id
+                        AND c.class_id = s.class_id
+                        AND c.record_status = 'Active'
+                        AND LOWER(TRIM(c.section_name)) =
+                            LOWER(TRIM(:section_name))
+                        {class_filter}
+                        AND (
+                            LOWER(TRIM(s.section)) =
+                                LOWER(TRIM(c.section_name))
+                            OR (
+                                NULLIF(TRIM(s.section), '') IS NULL
+                                AND (
+                                    SELECT COUNT(DISTINCT NULLIF(TRIM(cm.section_name), ''))
+                                    FROM public.class_master cm
+                                    WHERE cm.tenant_id = s.tenant_id
+                                      AND cm.class_id = s.class_id
+                                      AND cm.record_status = 'Active'
+                                ) = 1
+                            )
+                        )
+                  )
+            """.format(class_filter=class_filter)),
+            params
         ).scalar()
 
         return {"total_students": int(count or 0)}
@@ -136,11 +166,11 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
     scope = payload.get("scope", "all_subjects")
 
     class_name = payload.get("class_name")
+    class_id = payload.get("class_id")
     section_name = payload.get("section_name")
     roll_no = payload.get("roll_no")
     subject_name = payload.get("subject_name")
     assessment_id = payload.get("assessment_id")
-    academic_year = payload.get("academic_year")
 
     # -------------------------------
     # VALIDATION
@@ -152,8 +182,8 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
     if scope not in {"all_subjects", "single_subject"}:
         raise HTTPException(status_code=400, detail="Invalid subject scope")
 
-    if target_type in {"class", "student"} and not class_name:
-        raise HTTPException(status_code=400, detail="class_name is required")
+    if target_type in {"class", "student"} and not (class_id or class_name):
+        raise HTTPException(status_code=400, detail="class_id is required")
 
     if target_type == "student" and (not section_name or not roll_no):
         raise HTTPException(
@@ -216,10 +246,8 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
 
             s.full_name,
             s.roll_no,
-            COALESCE(s.class_name, c.class_name) AS class_name,
-            COALESCE(s.section, c.section_name) AS section_name,
-
-            c.academic_year
+            c.class_name,
+            c.section_name
 
         FROM public.assessment_results ar
 
@@ -231,15 +259,31 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
             ON s.student_id = ar.student_id
            AND s.tenant_id = ar.tenant_id
 
-        LEFT JOIN public.class_master c
-            ON c.class_id = s.class_id
-           AND c.tenant_id = s.tenant_id
+        LEFT JOIN LATERAL (
+            SELECT
+                MIN(cm.class_name) AS class_name,
+                CASE
+                    WHEN NULLIF(TRIM(s.section), '') IS NOT NULL THEN
+                        MIN(NULLIF(TRIM(cm.section_name), '')) FILTER (
+                            WHERE LOWER(TRIM(cm.section_name)) =
+                                  LOWER(TRIM(s.section))
+                        )
+                    WHEN COUNT(DISTINCT NULLIF(TRIM(cm.section_name), '')) = 1 THEN
+                        MIN(NULLIF(TRIM(cm.section_name), ''))
+                    ELSE NULL
+                END AS section_name
+            FROM public.class_master cm
+            WHERE cm.tenant_id = s.tenant_id
+              AND cm.class_id = s.class_id
+              AND cm.record_status = 'Active'
+        ) c ON TRUE
 
         WHERE ar.tenant_id = :tenant_id
 
-          AND COALESCE(ar.record_status, 'Active') = 'Active'
-          AND COALESCE(a.record_status, 'Active') = 'Active'
-          AND COALESCE(s.record_status, 'Active') = 'Active'
+          AND ar.record_status = 'Active'
+          AND a.record_status = 'Active'
+          AND s.record_status = 'Active'
+          AND s.is_active = TRUE
 
           AND ar.is_absent = FALSE
           AND ar.marks_obtained IS NOT NULL
@@ -252,18 +296,25 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
           AND (
               a.section IS NULL
               OR TRIM(a.section) = ''
-              OR LOWER(TRIM(a.section)) = LOWER(TRIM(s.section))
+              OR (
+                  c.section_name IS NOT NULL
+                  AND LOWER(TRIM(a.section)) = LOWER(TRIM(c.section_name))
+              )
           )
 
           AND (
               CAST(:class_name AS TEXT) IS NULL
-              OR LOWER(TRIM(COALESCE(s.class_name, c.class_name))) =
+              OR LOWER(TRIM(c.class_name)) =
                  LOWER(TRIM(CAST(:class_name AS TEXT)))
+          )
+          AND (
+              CAST(:class_id AS BIGINT) IS NULL
+              OR s.class_id = CAST(:class_id AS BIGINT)
           )
 
           AND (
               CAST(:section_name AS TEXT) IS NULL
-              OR LOWER(TRIM(COALESCE(s.section, c.section_name))) =
+              OR LOWER(TRIM(c.section_name)) =
                  LOWER(TRIM(CAST(:section_name AS TEXT)))
           )
 
@@ -294,11 +345,6 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
               OR a.assessment_id = CAST(:assessment_id AS BIGINT)
           )
 
-          AND (
-              CAST(:academic_year AS TEXT) IS NULL
-              OR c.academic_year = CAST(:academic_year AS TEXT)
-          )
-
         ORDER BY
             a.assessment_date NULLS LAST,
             a.seq_no NULLS LAST,
@@ -311,6 +357,7 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
         {
             "tenant_id": tenant_id,
             "class_name": class_name if target_type != "school" else None,
+            "class_id": class_id if target_type != "school" else None,
             "section_name": (
                 section_name
                 if target_type in {"class", "student"}
@@ -319,7 +366,6 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
             "roll_no": roll_no if target_type == "student" else None,
             "subject_name": subject_name if scope == "single_subject" else None,
             "assessment_id": assessment_id,
-            "academic_year": academic_year
         }
     ).mappings().all()
 
@@ -597,7 +643,7 @@ def get_academic_analytics(db: Session, payload: dict, user_info: dict):
             "section_name": section_name,
             "roll_no": roll_no,
             "subject_name": subject_name,
-            "academic_year": academic_year,
+            "class_id": class_id,
             "assessment_id": assessment_id
         },
         "summary": summary,
@@ -684,7 +730,7 @@ Rules:
             "roll_no": roll_no,
             "subject_name": subject_name,
             "assessment_id": assessment_id,
-            "academic_year": academic_year
+            "class_id": class_id
         },
         "summary": summary,
         "subject_performance": subject_performance,
@@ -700,35 +746,39 @@ Rules:
     # ==================================================
 # GET ACADEMIC ANALYTICS SUBJECTS
 # ==================================================
-def get_academic_analytics_subjects(db: Session, class_name: str):
+def get_academic_analytics_subjects(
+    db: Session,
+    class_id: int | None = None,
+    class_name: str | None = None,
+):
     try:
         tenant_id = current_school().tenant_id
 
         subjects = db.execute(
             text("""
-                SELECT DISTINCT TRIM(a.subject) AS subject
-                FROM public.assessments a
-                JOIN public.assessment_results ar
-                    ON ar.assessment_id = a.assessment_id
-                   AND ar.tenant_id = a.tenant_id
-                JOIN public.student_master s
-                    ON s.student_id = ar.student_id
-                   AND s.tenant_id = ar.tenant_id
-                LEFT JOIN public.class_master c
-                    ON c.class_id = s.class_id
-                   AND c.tenant_id = s.tenant_id
-                WHERE a.tenant_id = :tenant_id
-                  AND COALESCE(a.record_status, 'Active') = 'Active'
-                  AND COALESCE(ar.record_status, 'Active') = 'Active'
-                  AND COALESCE(s.record_status, 'Active') = 'Active'
-                  AND LOWER(TRIM(COALESCE(s.class_name, c.class_name))) =
-                      LOWER(TRIM(:class_name))
-                  AND a.subject IS NOT NULL
-                  AND TRIM(a.subject) <> ''
+                SELECT DISTINCT TRIM(sm.subject_name) AS subject
+                FROM public.subject_master sm
+                JOIN public.class_master c
+                  ON c.tenant_id = sm.tenant_id
+                 AND c.class_id = sm.class_id
+                WHERE sm.tenant_id = :tenant_id
+                  AND sm.record_status = 'Active'
+                  AND c.record_status = 'Active'
+                  AND sm.class_id IS NOT NULL
+                  AND NULLIF(TRIM(sm.subject_name), '') IS NOT NULL
+                  AND (
+                      CAST(:class_id AS BIGINT) IS NULL
+                      OR sm.class_id = :class_id
+                  )
+                  AND (
+                      CAST(:class_name AS TEXT) IS NULL
+                      OR LOWER(TRIM(c.class_name)) = LOWER(TRIM(:class_name))
+                  )
                 ORDER BY subject
             """),
             {
                 "tenant_id": tenant_id,
+                "class_id": class_id,
                 "class_name": class_name
             }
         ).scalars().all()

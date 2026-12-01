@@ -25,8 +25,9 @@ def dashboard_core(db: Session = Depends(get_db)):
                AND t.is_active = TRUE) AS total_teachers,
             (SELECT COUNT(DISTINCT c.class_id) FROM public.class_master c
              WHERE c.tenant_id = :tenant_id
-               AND c.academic_year = '2026-27'
-               AND c.record_status = 'Active') AS total_classes,
+               AND c.record_status = 'Active'
+               AND c.class_id IS NOT NULL
+               AND NULLIF(TRIM(c.class_name), '') IS NOT NULL) AS total_classes,
             (SELECT ROUND(
                 COUNT(*) FILTER (WHERE r.marks_obtained::numeric >= a.max_marks::numeric * 0.35)::numeric
                 / NULLIF(COUNT(*), 0) * 100, 2)
@@ -65,22 +66,24 @@ def dashboard_core(db: Session = Depends(get_db)):
     """), {"tenant_id": tenant_id}).mappings().fetchone()
 
     classes = db.execute(text("""
-        SELECT DISTINCT c.class_id, c.class_name
+        SELECT c.class_id, MIN(TRIM(c.class_name)) AS class_name
         FROM public.class_master c
         WHERE c.tenant_id = :tenant_id
-          AND c.academic_year = '2026-27'
           AND c.record_status = 'Active'
-        ORDER BY c.class_name, c.class_id
+          AND c.class_id IS NOT NULL
+          AND NULLIF(TRIM(c.class_name), '') IS NOT NULL
+        GROUP BY c.class_id
+        ORDER BY class_name, c.class_id
     """), {"tenant_id": tenant_id}).mappings().all()
 
     sections = db.execute(text("""
-        SELECT DISTINCT c.class_id, c.section_name
+        SELECT DISTINCT c.class_id, NULLIF(TRIM(c.section_name), '') AS section_name
         FROM public.class_master c
         WHERE c.tenant_id = :tenant_id
-          AND c.academic_year = '2026-27'
           AND c.record_status = 'Active'
+          AND c.class_id IS NOT NULL
           AND NULLIF(TRIM(c.section_name), '') IS NOT NULL
-        ORDER BY c.class_id, c.section_name
+        ORDER BY c.class_id, section_name
     """), {"tenant_id": tenant_id}).mappings().all()
 
     subjects = db.execute(text("""
@@ -94,7 +97,6 @@ def dashboard_core(db: Session = Depends(get_db)):
               SELECT 1 FROM public.class_master c
               WHERE c.tenant_id = sm.tenant_id
                 AND c.class_id = sm.class_id
-                AND c.academic_year = '2026-27'
                 AND c.record_status = 'Active'
           )
         GROUP BY sm.class_id, LOWER(TRIM(sm.subject_name))
@@ -209,8 +211,9 @@ def dashboard_class_comparison(
             SELECT c.tenant_id, c.class_id, MIN(c.class_name) AS class_name
             FROM public.class_master c
             WHERE c.tenant_id = :tenant_id
-              AND c.academic_year = '2026-27'
               AND c.record_status = 'Active'
+              AND c.class_id IS NOT NULL
+              AND NULLIF(TRIM(c.class_name), '') IS NOT NULL
             GROUP BY c.tenant_id, c.class_id
         ),
         master_sections AS (
@@ -219,8 +222,8 @@ def dashboard_class_comparison(
                    LOWER(COALESCE(NULLIF(TRIM(c.section_name), ''), 'No Section')) AS section_key
             FROM public.class_master c
             WHERE c.tenant_id = :tenant_id
-              AND c.academic_year = '2026-27'
               AND c.record_status = 'Active'
+              AND c.class_id IS NOT NULL
             GROUP BY c.tenant_id, c.class_id,
                      COALESCE(NULLIF(TRIM(c.section_name), ''), 'No Section'),
                      LOWER(COALESCE(NULLIF(TRIM(c.section_name), ''), 'No Section'))
@@ -379,7 +382,6 @@ def dashboard_subject_comparison(
               ON c.tenant_id = sm.tenant_id
              AND c.class_id = sm.class_id
             WHERE sm.tenant_id = :tenant_id
-              AND c.academic_year = '2026-27'
               AND c.record_status = 'Active'
               AND sm.record_status = 'Active'
               AND NULLIF(TRIM(sm.subject_name), '') IS NOT NULL
@@ -490,7 +492,6 @@ def dashboard_student_support(
               AND r.record_status = 'Active'
               AND s.record_status = 'Active'
               AND s.is_active = TRUE
-              AND c.academic_year = '2026-27'
               AND c.record_status = 'Active'
               AND COALESCE(r.is_absent, FALSE) = FALSE
               AND r.marks_obtained IS NOT NULL
@@ -530,7 +531,6 @@ def dashboard_student_support(
               AND r.record_status = 'Active'
               AND s.record_status = 'Active'
               AND s.is_active = TRUE
-              AND c.academic_year = '2026-27'
               AND c.record_status = 'Active'
               AND COALESCE(r.is_absent, FALSE) = FALSE
               AND r.marks_obtained IS NOT NULL

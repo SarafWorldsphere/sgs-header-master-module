@@ -13,12 +13,19 @@ router = APIRouter()
 @router.get("/subjects")
 def get_teacher_subjects(db: Session = Depends(get_db)):
     query = """
-        SELECT DISTINCT TRIM(subject_name) AS subject_name
-        FROM public.subject_master
-        WHERE tenant_id = :tenant_id
-          AND record_status = 'Active'
-          AND subject_name IS NOT NULL
-          AND TRIM(subject_name) <> ''
+        SELECT DISTINCT TRIM(sm.subject_name) AS subject_name
+        FROM public.subject_master sm
+        WHERE sm.tenant_id = :tenant_id
+          AND sm.record_status = 'Active'
+          AND sm.subject_name IS NOT NULL
+          AND TRIM(sm.subject_name) <> ''
+          AND EXISTS (
+              SELECT 1
+              FROM public.class_master c
+              WHERE c.tenant_id = sm.tenant_id
+                AND c.class_id = sm.class_id
+                AND c.record_status = 'Active'
+          )
         ORDER BY subject_name;
     """
 
@@ -84,9 +91,8 @@ def get_teachers(
                         'class_name', cm.class_name,
                         'section', cm.section_name,
                         'subject_name', m.subject_name,
-                        'academic_year', m.academic_year,
                         'is_class_teacher', m.is_class_teacher,
-                        'is_active', m.is_active
+                        'is_active', TRUE
                     )
                     ORDER BY
                         m.class_id,
@@ -94,16 +100,48 @@ def get_teachers(
                         m.subject_name
                 ) AS assignments
 
-            FROM public.teacher_class_subject_map m
+            FROM (
+                SELECT
+                    m.tenant_id,
+                    m.teacher_id,
+                    m.class_id,
+                    MIN(m.assignment_id) AS assignment_id,
+                    MIN(TRIM(m.subject_name)) AS subject_name,
+                    BOOL_OR(m.is_class_teacher) AS is_class_teacher
+                FROM public.teacher_class_subject_map m
+                WHERE m.tenant_id = t.tenant_id
+                  AND m.teacher_id = t.teacher_id
+                  AND m.is_active = TRUE
+                  AND EXISTS (
+                      SELECT 1
+                      FROM public.subject_master active_subject
+                      WHERE active_subject.tenant_id = m.tenant_id
+                        AND active_subject.class_id = m.class_id
+                        AND LOWER(TRIM(active_subject.subject_name)) =
+                            LOWER(TRIM(m.subject_name))
+                        AND active_subject.record_status = 'Active'
+                  )
+                GROUP BY
+                    m.tenant_id,
+                    m.teacher_id,
+                    m.class_id,
+                    LOWER(TRIM(m.subject_name)),
+                    m.is_class_teacher
+            ) m
 
-            LEFT JOIN public.class_master cm
-                ON cm.tenant_id = m.tenant_id
-               AND cm.class_id = m.class_id
-               AND cm.academic_year = m.academic_year
-
-            WHERE m.tenant_id = t.tenant_id
-              AND m.teacher_id = t.teacher_id
-              AND m.is_active = TRUE
+            JOIN (
+                SELECT DISTINCT
+                    cm.tenant_id,
+                    cm.class_id,
+                    cm.class_name,
+                    cm.section_name
+                FROM public.class_master cm
+                WHERE cm.record_status = 'Active'
+                  AND cm.class_id IS NOT NULL
+                  AND NULLIF(TRIM(cm.class_name), '') IS NOT NULL
+            ) cm
+              ON cm.tenant_id = m.tenant_id
+             AND cm.class_id = m.class_id
         ) a ON TRUE
 
         WHERE t.tenant_id = :tenant_id
@@ -122,6 +160,16 @@ def get_teachers(
                   AND EXISTS (
                       SELECT 1
                       FROM public.teacher_class_subject_map sm
+                      JOIN public.subject_master active_subject
+                        ON active_subject.tenant_id = sm.tenant_id
+                       AND active_subject.class_id = sm.class_id
+                       AND LOWER(TRIM(active_subject.subject_name)) =
+                           LOWER(TRIM(sm.subject_name))
+                       AND active_subject.record_status = 'Active'
+                      JOIN public.class_master active_class
+                        ON active_class.tenant_id = sm.tenant_id
+                       AND active_class.class_id = sm.class_id
+                       AND active_class.record_status = 'Active'
                       WHERE sm.tenant_id = t.tenant_id
                         AND sm.teacher_id = t.teacher_id
                         AND sm.is_active = TRUE
