@@ -28,6 +28,7 @@ class AcademicAnalyticsRequest(BaseModel):
     scope: Literal["single_subject", "all_subjects"] = "all_subjects"
 
     # Class / Student filters
+    class_id: Optional[int] = Field(default=None, gt=0)
     class_name: Optional[str] = Field(default=None)
     section_name: Optional[str] = Field(default=None)
 
@@ -39,9 +40,6 @@ class AcademicAnalyticsRequest(BaseModel):
 
     # Optional assessment filter
     assessment_id: Optional[int] = Field(default=None, gt=0)
-
-    # Optional academic year filter
-    academic_year: Optional[str] = Field(default=None)
 
     user_info: UserInfo
 

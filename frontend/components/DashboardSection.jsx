@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Bell, BookOpen, GraduationCap, Info, Percent, Users } from "lucide-react";
 import {
@@ -47,6 +47,14 @@ function EmptyState({ icon: Icon = Info, children }) {
 
 function ChartTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
+  if (payload[0]?.payload?.has_data === false) {
+    return (
+      <div className={styles.tooltip}>
+        <strong>{label}</strong>
+        <p>No Assessment Data</p>
+      </div>
+    );
+  }
   return (
     <div className={styles.tooltip}>
       {label !== undefined && label !== null && <strong>{label}</strong>}
@@ -92,6 +100,8 @@ export default function DashboardSection({
   const [classLoading, setClassLoading] = useState(true);
   const [classError, setClassError] = useState(false);
   const [expandedClass, setExpandedClass] = useState(null);
+  const [classSearch, setClassSearch] = useState("");
+  const [selectedClassIdsState, setSelectedClassIdsState] = useState(null);
 
   const [subjectClassId, setSubjectClassId] = useState("");
   const [subjectSection, setSubjectSection] = useState("");
@@ -100,6 +110,42 @@ export default function DashboardSection({
   const [subjectLoading, setSubjectLoading] = useState(true);
   const [subjectError, setSubjectError] = useState(false);
   const options = dashboardOptions || { classes: [], sections: [], subjects: [] };
+  const activeClasses = useMemo(() => {
+    const classesById = new Map();
+    (Array.isArray(options.classes) ? options.classes : []).forEach((item) => {
+      if (item?.class_id === null || item?.class_id === undefined) return;
+      const className = String(item.class_name || "").trim();
+      if (!className) return;
+      classesById.set(String(item.class_id), {
+        class_id: item.class_id,
+        class_name: className,
+      });
+    });
+    return [...classesById.values()];
+  }, [options.classes]);
+  const initialSelectedClassIds = activeClasses.slice(0, 5).map((item) => String(item.class_id));
+  const selectedClassIds = selectedClassIdsState ?? initialSelectedClassIds;
+  const classResultsById = useMemo(
+    () => new Map(classData.map((item) => [String(item.class_id), item])),
+    [classData],
+  );
+  const filteredClassOptions = activeClasses.filter((item) =>
+    item.class_name.toLowerCase().includes(classSearch.trim().toLowerCase()),
+  );
+  const selectedClassData = selectedClassIds.map((classId) => {
+    const masterClass = activeClasses.find((item) => String(item.class_id) === classId);
+    const result = classResultsById.get(classId);
+    return result || {
+      ...masterClass,
+      pass_percentage: null,
+      fail_percentage: null,
+      has_data: false,
+      sections: [],
+    };
+  }).filter((item) => item.class_id !== null && item.class_id !== undefined);
+  const expandedClassData = selectedClassData.find(
+    (item) => String(item.class_id) === String(expandedClass),
+  );
 
   const [supportClassId, setSupportClassId] = useState("");
   const [supportSection, setSupportSection] = useState("");
@@ -280,55 +326,123 @@ export default function DashboardSection({
         <section className={styles.panel} aria-labelledby="class-title">
           <div className={styles.panelHeader}>
             <div><p className={styles.panelEyebrow}>CLASS COMPARISON</p><h3 id="class-title">Class Comparison</h3></div>
-            <label className={styles.filter}>
-              <span>Assessment Type</span>
-              <select value={classType} onChange={(event) => { setClassType(event.target.value); setClassLoading(true); setClassError(false); }}>
-                {ASSESSMENT_TYPES.map((type) => <option key={type}>{type}</option>)}
-              </select>
-            </label>
+            <div className={styles.filters}>
+              <details className={styles.classSelect}>
+                <summary>
+                  <span>Select Classes</span>
+                  <strong>{selectedClassIds.length} selected</strong>
+                </summary>
+                <div className={styles.classSelectMenu}>
+                  <label className={styles.classSearch}>
+                    <span className={styles.srOnly}>Search classes</span>
+                    <input
+                      type="search"
+                      value={classSearch}
+                      onChange={(event) => setClassSearch(event.target.value)}
+                      placeholder="Search active classes"
+                    />
+                  </label>
+                  <div className={styles.classSelectActions}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedClassIdsState(activeClasses.map((item) => String(item.class_id)))}
+                    >
+                      Select All
+                    </button>
+                    <button type="button" onClick={() => setSelectedClassIdsState([])}>
+                      Clear
+                    </button>
+                  </div>
+                  <div className={styles.classOptionList}>
+                    {filteredClassOptions.map((item) => {
+                      const classId = String(item.class_id);
+                      const result = classResultsById.get(classId);
+                      const hasNoData = !classLoading && !classError && (!result || result.has_data === false);
+                      return (
+                        <label className={styles.classOption} key={classId}>
+                          <input
+                            type="checkbox"
+                            checked={selectedClassIds.includes(classId)}
+                            onChange={() => {
+                              setSelectedClassIdsState((current) => {
+                                const selected = current ?? initialSelectedClassIds;
+                                return selected.includes(classId)
+                                  ? selected.filter((selectedId) => selectedId !== classId)
+                                  : [...selected, classId];
+                              });
+                            }}
+                          />
+                          <span>{item.class_name}</span>
+                          {hasNoData && <small>No Assessment Data</small>}
+                        </label>
+                      );
+                    })}
+                    {filteredClassOptions.length === 0 && (
+                      <p className={styles.classSelectEmpty}>
+                        {activeClasses.length === 0 ? "No active classes available." : "No matching classes."}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </details>
+              <label className={styles.filter}>
+                <span>Assessment Type</span>
+                <select value={classType} onChange={(event) => { setClassType(event.target.value); setClassLoading(true); setClassError(false); }}>
+                  {ASSESSMENT_TYPES.map((type) => <option key={type}>{type}</option>)}
+                </select>
+              </label>
+            </div>
           </div>
           {classLoading ? <EmptyState>Loading class performance...</EmptyState> : classError ? (
             <div className={styles.errorBanner} role="alert">
               <AlertTriangle size={18} aria-hidden="true" />
               <span>Class comparison could not be loaded. Change the assessment type to retry.</span>
             </div>
+          ) : selectedClassIds.length === 0 ? (
+            <EmptyState>Select one or more classes to compare performance.</EmptyState>
           ) : classData.length === 0 ? (
             <EmptyState>No class performance results are available.</EmptyState>
           ) : (
             <>
-              <div className={styles.classChart}>
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  initialDimension={{ width: 300, height: 230 }}
-                >
-                  <BarChart data={classData} layout="vertical" barSize={11} barGap={4} margin={{ top: 4, right: 16, bottom: 4, left: 72 }}>
-                    <CartesianGrid horizontal={false} stroke="rgba(148,163,184,.13)" strokeDasharray="4 5" />
-                    <XAxis type="number" domain={[0, 100]} tickFormatter={(value) => `${value}%`} tick={{ fill: "#8794b1", fontSize: 10 }} axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="class_name" tick={{ fill: "#cbd5e1", fontSize: 11 }} axisLine={false} tickLine={false} width={68} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Bar dataKey="pass_percentage" name="Pass" fill="#34d399" radius={[0, 5, 5, 0]} />
-                    <Bar dataKey="fail_percentage" name="Fail" fill="#fb7185" radius={[0, 5, 5, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <div className={styles.classDrilldown}>
-                {classData.map((item) => (
-                  <button
-                    type="button"
-                    key={item.class_id}
-                    className={`${styles.classButton} ${expandedClass === item.class_id ? styles.classButtonActive : ""}`}
-                    onClick={() => setExpandedClass(expandedClass === item.class_id ? null : item.class_id)}
+              <div className={styles.classChartScroll}>
+                <div className={styles.classChart} style={{ height: Math.max(230, selectedClassData.length * 52) }}>
+                  <ResponsiveContainer
+                    width="100%"
+                    height="100%"
+                    minWidth={0}
+                    initialDimension={{ width: 300, height: 230 }}
                   >
-                    {item.class_name}
-                    {item.has_data === false && <span> — No assessment data</span>}
-                  </button>
-                ))}
+                    <BarChart
+                      data={selectedClassData}
+                      layout="vertical"
+                      barSize={10}
+                      barGap={4}
+                      margin={{ top: 4, right: 16, bottom: 4, left: 4 }}
+                      onClick={(event) => {
+                        const clickedClass = selectedClassData.find(
+                          (item) => item.class_name === event?.activeLabel,
+                        );
+                        if (clickedClass) {
+                          setExpandedClass((current) =>
+                            current === clickedClass.class_id ? null : clickedClass.class_id,
+                          );
+                        }
+                      }}
+                    >
+                      <CartesianGrid horizontal={false} stroke="rgba(148,163,184,.13)" strokeDasharray="4 5" />
+                      <XAxis type="number" domain={[0, 100]} tickFormatter={(value) => `${value}%`} tick={{ fill: "#8794b1", fontSize: 10 }} axisLine={false} tickLine={false} />
+                      <YAxis type="category" dataKey="class_name" tick={{ fill: "#cbd5e1", fontSize: 11 }} axisLine={false} tickLine={false} width={120} />
+                      <Tooltip content={<ChartTooltip />} />
+                      <Bar dataKey="pass_percentage" name="Pass" fill="#34d399" radius={[0, 5, 5, 0]} />
+                      <Bar dataKey="fail_percentage" name="Fail" fill="#fb7185" radius={[0, 5, 5, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
-              {expandedClass !== null && (
+              <p className={styles.chartNote}>Select a class bar to view its section results.</p>
+              {expandedClassData && (
                 <div className={styles.sectionList}>
-                  {(classData.find((item) => item.class_id === expandedClass)?.sections || []).map((section) => (
+                  {(expandedClassData.sections || []).map((section) => (
                     <div className={styles.sectionRow} key={section.section}>
                       <strong>{section.section}</strong>
                       {section.has_data === false ? (
@@ -341,6 +455,9 @@ export default function DashboardSection({
                       )}
                     </div>
                   ))}
+                  {(!expandedClassData.sections || expandedClassData.sections.length === 0) && (
+                    <div className={styles.sectionRow}>No section data available.</div>
+                  )}
                 </div>
               )}
             </>

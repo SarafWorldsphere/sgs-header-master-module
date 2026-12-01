@@ -3,51 +3,87 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+function normalizeSearchValue(value) {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function getAssignmentGroups(assignments) {
+  const groups = new Map();
+
+  (Array.isArray(assignments) ? assignments : []).forEach((assignment) => {
+    const className = String(assignment?.class_name || "").trim();
+    if (!className) return;
+
+    const classId = assignment.class_id ?? className;
+    const section = String(assignment.section || "").trim();
+    const key = [
+      String(classId),
+      normalizeSearchValue(className),
+      normalizeSearchValue(section),
+    ].join("::");
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        classId,
+        className,
+        section,
+        subjects: new Map(),
+        isClassTeacher: false,
+      });
+    }
+
+    const group = groups.get(key);
+    const subject = String(assignment.subject_name || "").trim();
+    if (subject) {
+      const subjectKey = normalizeSearchValue(subject);
+      if (!group.subjects.has(subjectKey)) group.subjects.set(subjectKey, subject);
+    }
+    group.isClassTeacher ||= assignment.is_class_teacher === true;
+  });
+
+  return [...groups.values()].map((group) => ({
+    ...group,
+    subjects: [...group.subjects.values()],
+  }));
+}
+
+function matchesTeacherSearch(teacher, query) {
+  if (!query) return true;
+
+  const assignmentFields = (Array.isArray(teacher.assignments) ? teacher.assignments : [])
+    .flatMap((assignment) => [
+      assignment?.class_name,
+      assignment?.section,
+      assignment?.subject_name,
+    ]);
+  const fields = [
+    teacher.full_name,
+    teacher.phone,
+    teacher.subject_name,
+    teacher.section_1,
+    teacher.section_2,
+    ...assignmentFields,
+  ];
+
+  return fields.some((value) => normalizeSearchValue(value).includes(query));
+}
+
 export default function TeachersSection({
   teachers = [],
   totalCount,
   isSearchActive = false,
   fetchTeachers,
-  fetchSubjects,
 }) {
   const [teacherType, setTeacherType] = useState("all");
-  const [selectedSubject, setSelectedSubject] = useState("");
-  const [subjects, setSubjects] = useState([]);
+  const [searchValue, setSearchValue] = useState("");
   const [filteredTeachers, setFilteredTeachers] = useState(teachers);
   const [filterLoading, setFilterLoading] = useState(false);
   const [filterError, setFilterError] = useState("");
 
-  // Load active subjects from backend
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadSubjects = async () => {
-      try {
-        const data = await fetchSubjects();
-
-        if (!cancelled) {
-          setSubjects(
-            (Array.isArray(data) ? data : [])
-              .map((item) => item.subject_name)
-              .filter(Boolean)
-          );
-        }
-      } catch (error) {
-        console.error("Subjects API Error:", error);
-        if (!cancelled) {
-          setFilterError("Unable to load subjects.");
-        }
-      }
-    };
-
-    loadSubjects();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchSubjects]);
-
-  // Fetch teachers when filters change
   useEffect(() => {
     let cancelled = false;
 
@@ -56,10 +92,7 @@ export default function TeachersSection({
       setFilterError("");
 
       try {
-        const data = await fetchTeachers(
-          teacherType,
-          teacherType === "subject" ? selectedSubject : ""
-        );
+        const data = await fetchTeachers(teacherType);
 
         if (!cancelled) {
           setFilteredTeachers(Array.isArray(data) ? data : []);
@@ -82,33 +115,22 @@ export default function TeachersSection({
     return () => {
       cancelled = true;
     };
-  }, [teacherType, selectedSubject, fetchTeachers]);
+  }, [teacherType, fetchTeachers]);
 
-  const normalizeSubject = (value) =>
-    String(value || "")
-      .normalize("NFKC")
-      .replace(/\s+/g, " ")
-      .trim()
-      .toLowerCase();
-
-  const subjectOptions = useMemo(() => {
-    return [...new Set(subjects)]
-      .sort((a, b) => a.localeCompare(b));
-  }, [subjects]);
-
+  const normalizedSearch = normalizeSearchValue(searchValue);
   const displayedTeachers = useMemo(() => {
-    // Use the latest backend result; page.js still applies global search.
     const visibleIds = new Set(
       teachers.map((teacher) => String(teacher.teacher_id))
     );
 
     return filteredTeachers.filter((teacher) =>
-      visibleIds.has(String(teacher.teacher_id))
+      visibleIds.has(String(teacher.teacher_id)) &&
+      matchesTeacherSearch(teacher, normalizedSearch)
     );
-  }, [filteredTeachers, teachers]);
+  }, [filteredTeachers, normalizedSearch, teachers]);
   const teacherCount =
     teacherType === "all" &&
-    !selectedSubject &&
+    !normalizedSearch &&
     !isSearchActive &&
     totalCount !== null &&
     totalCount !== undefined &&
@@ -118,16 +140,10 @@ export default function TeachersSection({
 
   const handleTeacherTypeChange = (event) => {
     setTeacherType(event.target.value);
-    setSelectedSubject("");
-  };
-
-  const handleReset = () => {
-    setTeacherType("all");
-    setSelectedSubject("");
   };
 
   return (
-    <div className="page-card">
+    <div className="page-card teachers-management-page">
       <div className="page-header">
         <h2>Teachers Management</h2>
       </div>
@@ -135,7 +151,6 @@ export default function TeachersSection({
       <div className="teachers-toolbar">
         <div className="teacher-filter-group">
           <label htmlFor="teacher-type-filter">Teacher Type</label>
-
           <select
             id="teacher-type-filter"
             value={teacherType}
@@ -147,85 +162,92 @@ export default function TeachersSection({
           </select>
         </div>
 
-        {teacherType === "subject" && (
-          <div className="teacher-filter-group">
-            <label htmlFor="teacher-subject-filter">Subject</label>
-
-            <select
-              id="teacher-subject-filter"
-              value={selectedSubject}
-              onChange={(event) => setSelectedSubject(event.target.value)}
-            >
-              <option value="">All Subjects</option>
-
-              {subjectOptions.map((subject) => (
-                <option key={subject} value={subject}>
-                  {subject}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <label className="teacher-search-group" htmlFor="teacher-search">
+          <span className="teacher-search-label">Search</span>
+          <input
+            id="teacher-search"
+            type="search"
+            value={searchValue}
+            onChange={(event) => setSearchValue(event.target.value)}
+            placeholder="Search name, class, section, subject, phone..."
+          />
+        </label>
 
         <div className="teachers-count">
-          <strong>
-            {filterLoading ? "..." : teacherCount}
-          </strong>
+          <strong>{filterLoading ? "..." : teacherCount}</strong>
           <span>Teachers</span>
         </div>
-
-        {(teacherType !== "all" || selectedSubject) && (
-          <button
-            type="button"
-            className="teacher-reset-btn"
-            onClick={handleReset}
-          >
-            Reset
-          </button>
-        )}
       </div>
 
-      {filterError && (
-        <p role="alert">{filterError}</p>
-      )}
+      {filterError && <p role="alert">{filterError}</p>}
 
       <div className="table-scroll-wrapper">
-        <table>
+        <table className="teachers-management-table">
           <thead>
             <tr>
               <th>Teacher ID</th>
-              <th>Name</th>
-              <th>Subject</th>
+              <th>Teacher Name</th>
               <th>Role</th>
-              <th>Section 1</th>
-              <th>Section 2</th>
-              <th>Email</th>
-              <th>Phone</th>
+              <th>Assigned Classes &amp; Subjects</th>
+              <th>Phone Number</th>
             </tr>
           </thead>
 
           <tbody>
             {filterLoading ? (
               <tr>
-                <td colSpan="8">Loading teachers...</td>
+                <td colSpan="5">Loading teachers...</td>
               </tr>
             ) : displayedTeachers.length === 0 ? (
               <tr>
-                <td colSpan="8">No teachers found</td>
+                <td colSpan="5">No teachers found</td>
               </tr>
             ) : (
-              displayedTeachers.map((teacher) => (
-                <tr key={teacher.teacher_id}>
-                  <td>{teacher.teacher_id}</td>
-                  <td>{teacher.full_name || "-"}</td>
-                  <td>{teacher.subject_name || "-"}</td>
-                  <td>{teacher.role || "-"}</td>
-                  <td>{teacher.section_1 || "-"}</td>
-                  <td>{teacher.section_2 || "-"}</td>
-                  <td>{teacher.email_id || "-"}</td>
-                  <td>{teacher.phone || "-"}</td>
-                </tr>
-              ))
+              displayedTeachers.map((teacher) => {
+                const assignmentGroups = getAssignmentGroups(teacher.assignments);
+                return (
+                  <tr key={teacher.teacher_id}>
+                    <td>{teacher.teacher_id}</td>
+                    <td>{teacher.full_name || "-"}</td>
+                    <td>{teacher.role || "-"}</td>
+                    <td>
+                      {assignmentGroups.length === 0 ? (
+                        <span className="teacher-no-assignments">No assignments</span>
+                      ) : (
+                        <div className="teacher-assignment-list">
+                          {assignmentGroups.map((group) => {
+                            const section = group.section
+                              ? (/^section\b/i.test(group.section)
+                                ? group.section
+                                : `Section ${group.section}`)
+                              : "";
+                            return (
+                              <div
+                                className="teacher-assignment"
+                                key={`${group.classId}-${group.section}`}
+                              >
+                                <span className="teacher-assignment-text">
+                                  <strong>{group.className}</strong>
+                                  {section && <span> - {section}</span>}
+                                  {group.subjects.length > 0 && (
+                                    <span> : {group.subjects.join(", ")}</span>
+                                  )}
+                                  {group.isClassTeacher && (
+                                    <span className="teacher-class-teacher">
+                                      {" "}(Class Teacher)
+                                    </span>
+                                  )}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </td>
+                    <td>{teacher.phone || "-"}</td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
