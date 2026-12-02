@@ -1,9 +1,10 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import {
+  HEADMASTER_SSO_COOKIE_NAME,
   allowedPlannerRequest,
   mintPlannerToken,
-  verifyDashboardToken,
+  verifyHeadmasterSessionToken,
 } from "@/lib/plannerProxy.mjs";
 
 export const dynamic = "force-dynamic";
@@ -27,15 +28,12 @@ function sendUpstream(url, method, headers, body, signal) {
 }
 
 export async function proxyRequest(request, context) {
-  const auth = process.env.AUTH_SECRET;
+  const authSecret = process.env.AUTH_SECRET;
   const plannerUrl = process.env.SYLLABUS_PLANNER_API_URL?.replace(/\/+$/, "");
   const plannerSecret = process.env.SYLLABUS_PLANNER_JWT_SECRET;
 
-  if (!plannerUrl || !plannerSecret) {
+  if (!authSecret || !plannerUrl || !plannerSecret || authSecret === plannerSecret) {
     return jsonError("Planner integration is not configured.", 503);
-  }
-  if (!auth) {
-    return jsonError("Dashboard authentication is not configured.", 503);
   }
 
   const { path } = await context.params;
@@ -56,9 +54,8 @@ export async function proxyRequest(request, context) {
     return jsonError("Planner operation not found.", 404);
   }
 
-  const authorization = request.headers.get("authorization") || "";
-  const match = /^Bearer\s+(.+)$/i.exec(authorization);
-  const claims = match ? verifyDashboardToken(match[1].trim(), auth) : null;
+  const sessionToken = request.cookies.get(HEADMASTER_SSO_COOKIE_NAME)?.value;
+  const claims = verifyHeadmasterSessionToken(sessionToken, authSecret);
   if (!claims) return jsonError("Invalid or expired dashboard token.", 401);
 
   let plannerToken;

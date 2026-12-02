@@ -34,9 +34,9 @@ export default function TeacherAlertsPage() {
         {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${window.localStorage.getItem("token") || ""}`,
             Accept: "application/json",
           },
+          credentials: "same-origin",
           cache: "no-store",
         }
       );
@@ -88,10 +88,10 @@ export default function TeacherAlertsPage() {
         {
           method: "PATCH",
           headers: {
-            Authorization: `Bearer ${window.localStorage.getItem("token") || ""}`,
             Accept: "application/json",
             "Content-Type": "application/json",
           },
+          credentials: "same-origin",
           body: JSON.stringify(body),
         }
       );

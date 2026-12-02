@@ -8,6 +8,10 @@ import "@saraswati/tenant-kit/themes.css";
 import "./globals.css";
 import http from "node:http";
 
+export const metadata = {
+  title: "Headmaster Dashboard",
+};
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
