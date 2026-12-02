@@ -23,9 +23,9 @@ export default function CoveragePage() {
       const response = await fetch("/headmaster/api-proxy/planner/coverage", {
         method: "GET",
         headers: {
-          Authorization: `Bearer ${window.localStorage.getItem("token") || ""}`,
           Accept: "application/json",
         },
+        credentials: "same-origin",
         cache: "no-store",
         signal,
       });
@@ -69,9 +69,9 @@ export default function CoveragePage() {
         {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${window.localStorage.getItem("token") || ""}`,
             Accept: "application/json",
           },
+          credentials: "same-origin",
           cache: "no-store",
         }
       );

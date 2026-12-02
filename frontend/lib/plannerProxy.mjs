@@ -1,4 +1,9 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+
+export const HEADMASTER_SSO_COOKIE_NAME = "headmaster_planner_session";
+export const HEADMASTER_SESSION_TTL_SECONDS = 900;
+const HEADMASTER_SESSION_ISSUER = "sgs-headmaster";
+const HEADMASTER_SESSION_AUDIENCE = "headmaster-dashboard";
 
 function encodeJson(value) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -8,8 +13,8 @@ function decodeJson(value) {
   return JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
 }
 
-export function verifyDashboardToken(token, secret) {
-  if (!token || !secret) return null;
+export function verifyHeadmasterSsoToken(token, secret, issuer, audience) {
+  if (!token || !secret || !issuer || !audience) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
 
@@ -27,20 +32,117 @@ export function verifyDashboardToken(token, secret) {
 
     const payload = decodeJson(payloadPart);
     if (!payload || typeof payload !== "object") return null;
-    if (payload.exp !== undefined) {
-      const exp = Number(payload.exp);
-      if (!Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000)) return null;
-    }
-
-    const sub = payload.sub ?? payload.userId ?? payload.user_id;
-    const tenantId = payload.tenant_id ?? payload.tenantId;
-    const role = payload.role ?? payload.role_name;
-    if (!sub || !tenantId || !role) return null;
+    const now = Math.floor(Date.now() / 1000);
+    if (
+      payload.iss !== issuer ||
+      payload.aud !== audience ||
+      payload.role !== "Headmaster" ||
+      typeof payload.sub !== "string" ||
+      !payload.sub ||
+      typeof payload.tenant_id !== "string" ||
+      !payload.tenant_id ||
+      typeof payload.jti !== "string" ||
+      !payload.jti ||
+      !Number.isSafeInteger(payload.iat) ||
+      !Number.isSafeInteger(payload.exp) ||
+      payload.iat > now + 30 ||
+      payload.exp <= now ||
+      payload.exp <= payload.iat ||
+      payload.exp - payload.iat > 120
+    ) return null;
 
     return {
-      sub: String(sub),
-      tenantId: String(tenantId),
-      role: String(role),
+      sub: payload.sub,
+      tenantId: payload.tenant_id,
+      role: payload.role,
+      issuer: payload.iss,
+      audience: payload.aud,
+      issuedAt: payload.iat,
+      expiresAt: payload.exp,
+      jti: payload.jti,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function headmasterCookieOptions(basePath, expiresAt) {
+  const maxAge = Math.max(
+    0,
+    Math.min(HEADMASTER_SESSION_TTL_SECONDS, expiresAt - Math.floor(Date.now() / 1000)),
+  );
+  return {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: basePath || "/",
+    maxAge,
+  };
+}
+
+export function mintHeadmasterSessionToken({ sub, tenantId }, secret) {
+  if (!sub || !tenantId || !secret) {
+    throw new Error("The validated Headmaster identity is incomplete.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const payload = {
+    sub: String(sub),
+    role: "Headmaster",
+    tenant_id: String(tenantId),
+    iss: HEADMASTER_SESSION_ISSUER,
+    aud: HEADMASTER_SESSION_AUDIENCE,
+    iat: now,
+    exp: now + HEADMASTER_SESSION_TTL_SECONDS,
+    jti: randomUUID(),
+  };
+  const header = encodeJson({ alg: "HS256", typ: "JWT" });
+  const body = encodeJson(payload);
+  const signingInput = `${header}.${body}`;
+  const signature = createHmac("sha256", secret)
+    .update(signingInput)
+    .digest("base64url");
+  return `${signingInput}.${signature}`;
+}
+
+export function verifyHeadmasterSessionToken(token, secret) {
+  if (!token || !secret) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [headerPart, payloadPart, signaturePart] = parts;
+
+  try {
+    const header = decodeJson(headerPart);
+    if (header.alg !== "HS256") return null;
+    const expected = createHmac("sha256", secret)
+      .update(`${headerPart}.${payloadPart}`)
+      .digest();
+    const actual = Buffer.from(signaturePart, "base64url");
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
+
+    const payload = decodeJson(payloadPart);
+    const now = Math.floor(Date.now() / 1000);
+    if (
+      payload?.iss !== HEADMASTER_SESSION_ISSUER ||
+      payload?.aud !== HEADMASTER_SESSION_AUDIENCE ||
+      payload?.role !== "Headmaster" ||
+      typeof payload.sub !== "string" ||
+      !payload.sub ||
+      typeof payload.tenant_id !== "string" ||
+      !payload.tenant_id ||
+      typeof payload.jti !== "string" ||
+      !payload.jti ||
+      !Number.isSafeInteger(payload.iat) ||
+      !Number.isSafeInteger(payload.exp) ||
+      payload.iat > now + 30 ||
+      payload.exp <= now ||
+      payload.exp <= payload.iat ||
+      payload.exp - payload.iat > HEADMASTER_SESSION_TTL_SECONDS
+    ) return null;
+
+    return {
+      sub: payload.sub,
+      tenantId: payload.tenant_id,
+      role: payload.role,
     };
   } catch {
     return null;
