@@ -6,6 +6,36 @@ import {
   verifyHeadmasterSsoToken,
 } from "@/lib/plannerProxy.mjs";
 
+/**
+ * The address the browser actually used, not the one this process was reached on.
+ *
+ * Behind nginx `request.url` is the internal origin — http://localhost:4104 —
+ * so a redirect built from it sent the headmaster to localhost immediately
+ * after a successful sign-in. The sign-in had worked; only the destination
+ * was wrong, which made it look like SSO had failed.
+ *
+ * x-forwarded-host and x-forwarded-proto are what the proxy sets. The plain
+ * Host header is the fallback, and it is the same header the tenant is
+ * already resolved from, so if it were missing nothing on this request would
+ * work anyway. A comma-separated list means several proxies; the first entry
+ * is the one the browser used.
+ */
+function publicOrigin(request) {
+  const pick = (value) => (value || "").split(",")[0].trim();
+  const host = pick(request.headers.get("x-forwarded-host"))
+    || pick(request.headers.get("host"));
+  if (!host) return null;
+  // Default to https: this app is only reached over TLS in every deployment
+  // that has a proxy in front of it, and a redirect that downgrades to http
+  // would drop a Secure cookie.
+  const proto = pick(request.headers.get("x-forwarded-proto")) || "https";
+  try {
+    return new URL(`${proto}://${host}`).origin;
+  } catch {
+    return null;
+  }
+}
+
 function allowedLoginOrigins() {
   return (process.env.HEADMASTER_SSO_LOGIN_ORIGINS || "")
     .split(",")
@@ -86,8 +116,11 @@ export async function POST(request) {
   const sessionToken = mintHeadmasterSessionToken(claims, authSecret);
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "/headmaster";
   const cookiePath = basePath.replace(/\/+$/, "") || "/";
+  // The browser's own origin, falling back to request.url only if no host
+  // header reached us at all — which cannot happen on a request that got
+  // this far, since the tenant was resolved from that same header.
   const response = NextResponse.redirect(
-    new URL(`${cookiePath}/dashboard`, request.url),
+    new URL(`${cookiePath}/dashboard`, publicOrigin(request) || request.url),
     303,
   );
   response.cookies.set(
