@@ -1,8 +1,11 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import {
+  HEADMASTER_SESSION_TTL_SECONDS,
   HEADMASTER_SSO_COOKIE_NAME,
   allowedPlannerRequest,
+  headmasterCookieOptions,
+  mintHeadmasterSessionToken,
   mintPlannerToken,
   verifyHeadmasterSessionToken,
 } from "@/lib/plannerProxy.mjs";
@@ -115,7 +118,44 @@ export async function proxyRequest(request, context) {
   if (contentType) {
     responseHeaders.set("content-type", Array.isArray(contentType) ? contentType.join(", ") : contentType);
   }
-  return new Response(responseBody, { status, headers: responseHeaders });
+
+  // Slide the session forward on every authorised call.
+  //
+  // The cookie is minted once, at the SSO callback, and lives 15 minutes.
+  // Nothing renewed it, so a headmaster reading the dashboard was signed out
+  // of every planner-backed screen a quarter of an hour after arriving —
+  // Syllabus Coverage and this report alike — while the dashboard itself
+  // still showed them as signed in, because that is a different token.
+  //
+  // Renewing here keeps the short lifetime, which is the point of it: the
+  // token still dies 15 minutes after the LAST call, so an abandoned tab
+  // expires exactly as before. It is idle time that ends a session now,
+  // rather than elapsed time.
+  //
+  // Only after a verified session and a non-error upstream reply. A failed
+  // call must not extend anything.
+  try {
+    const renewed = mintHeadmasterSessionToken(
+      { sub: claims.sub, tenantId: claims.tenantId },
+      authSecret,
+    );
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "/headmaster";
+    const response = new Response(responseBody, { status, headers: responseHeaders });
+    const options = headmasterCookieOptions(
+      basePath.replace(/\/+$/, "") || "/",
+      Math.floor(Date.now() / 1000) + HEADMASTER_SESSION_TTL_SECONDS,
+    );
+    response.headers.append(
+      "set-cookie",
+      `${HEADMASTER_SSO_COOKIE_NAME}=${renewed}; Path=${options.path}; Max-Age=${options.maxAge}`
+      + `; HttpOnly; SameSite=Lax${options.secure ? "; Secure" : ""}`,
+    );
+    return response;
+  } catch {
+    // Renewal is a convenience. If it fails the caller still gets its data,
+    // and the session expires on its original schedule.
+    return new Response(responseBody, { status, headers: responseHeaders });
+  }
 }
 
 export {
