@@ -471,6 +471,96 @@
   margin-bottom: 12px;
 }
 
+.historySummaryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 13px;
+}
+
+.historySummaryGrid .metricCard {
+  padding: 11px;
+}
+
+.historySummaryGrid .metricCard strong {
+  font-size: 16px;
+}
+
+.historyTrendFrame {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.historyTrendAxis {
+  width: 56px;
+  height: 310px;
+  flex: 0 0 56px;
+}
+
+.historyTrendScroll {
+  min-width: 0;
+  height: 310px;
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-color: rgba(149, 160, 205, 0.35) transparent;
+}
+
+.historyTrendLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 15px;
+  margin: 4px 0 0 56px;
+}
+
+.historyTrendLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #aab4d1;
+  font-size: 10px;
+}
+
+.historyTrendLegend i {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+}
+
+.historySubjectName {
+  color: var(--subject-color, #eef1ff);
+  font-weight: 700;
+}
+
+.historyResult {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.historyResult small {
+  color: #aeb8ff;
+  font-size: 9px;
+}
+
+.historyImproved {
+  color: #86e5bd !important;
+  font-weight: 700;
+}
+
+.historyDeclined {
+  color: #ff9baa !important;
+  font-weight: 700;
+}
+
+.historyUnchanged {
+  color: #c5cdef !important;
+  font-weight: 700;
+}
+
 .historyFilters label {
   display: grid;
   gap: 5px;
@@ -749,6 +839,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .historySummaryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
   .metricCard {
     padding: 12px;
   }
@@ -782,6 +877,10 @@
   .subjectHighlights strong {
     overflow-wrap: anywhere;
     font-size: 12px;
+  }
+
+  .historyTrendLegend {
+    margin-left: 48px;
   }
 
   .insightGrid {
