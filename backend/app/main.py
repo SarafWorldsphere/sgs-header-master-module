@@ -12,6 +12,7 @@ from .routes import (
     function_routes,
     tours_routes,
     school_routes,
+    sso_routes,
     teacher_performance_routes,
 )
 
@@ -41,6 +42,10 @@ app.include_router(
     prefix="/headmaster",
     tags=["Teacher Performance"],
 )
+# No prefix: the login app is given this service's full URL in
+# SGS_HEADMASTER_SSO_URL, and the other roles' endpoints sit at the root of
+# their own service too.
+app.include_router(sso_routes.router, tags=["SSO"])
 
 @app.get("/")
 def home():

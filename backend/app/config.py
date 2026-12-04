@@ -13,6 +13,22 @@ class Settings(BaseSettings):
     DB_SERVICE_SLOTS: int = 12
     DB_RESERVE: float = 0.2
 
+    # ── Headmaster SSO hand-off ──────────────────────────────────────────
+    #
+    # The login app exchanges a verified sign-in for a short-lived token that
+    # the headmaster dashboard's /auth/sso-callback accepts. That callback
+    # checks the token against the PLANNER's secret and issuer, so this
+    # service signs with the same ones — it is minting a token for the
+    # planner's audience, not for itself.
+    #
+    # All four default to None. Missing configuration makes /sso-token answer
+    # 503 rather than mint something unverifiable, and leaves every other
+    # route in this service working exactly as before.
+    SGS_SSO_SECRET: str | None = None
+    SYLLABUS_PLANNER_JWT_SECRET: str | None = None
+    SYLLABUS_PLANNER_SSO_ISSUER: str | None = None
+    SYLLABUS_PLANNER_SSO_AUDIENCE: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore"
