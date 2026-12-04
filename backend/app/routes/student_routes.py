@@ -107,6 +107,45 @@ def get_available_exams(db: Session = Depends(get_db)):
           )
         HAVING COUNT(*) > 0
 
+        UNION ALL
+
+        -- Every exam type the school has configured, whether or not any
+        -- marks exist against it yet.
+        --
+        -- The two branches above list what a student could already have a
+        -- result for, which is the right answer for "whose marks am I
+        -- reading" but the wrong one for "which exams does this school
+        -- run": a term that has not been assessed yet is invisible, and the
+        -- headmaster's list disagreed with the teacher's. Faculty reads
+        -- exam_blueprint; this makes both screens read the same catalogue.
+        --
+        -- numbered is expanded, so a Formative Assessment blueprint
+        -- carrying ["FA1".."FA4"] contributes four options rather than one
+        -- generic row. That is how a headmaster names the exam they mean.
+        SELECT
+            'TYPE'::text AS option_type,
+            0::bigint AS option_id,
+            COALESCE(n.value, b.label) AS option_name,
+            COALESCE(n.value, b.exam_type, b.code) AS exam_type,
+            NULL::text AS academic_year,
+            NULL::date AS assessment_date,
+            NULL::bigint AS assessment_id,
+            NULL::text AS subject
+        FROM public.exam_blueprint b
+        LEFT JOIN LATERAL jsonb_array_elements_text(b.numbered) AS n(value) ON true
+        WHERE b.is_active IS TRUE
+          AND COALESCE(b.record_status, 'Active') = 'Active'
+          -- A type already named by a real exam above is not repeated.
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.exam_master e2
+              WHERE e2.tenant_id = :tenant_id
+                AND LOWER(TRIM(e2.exam_name)) = LOWER(TRIM(COALESCE(n.value, b.label)))
+          )
+          -- Nor repeated by the hardcoded 'Weekly Test' row above, which
+          -- the second branch emits whenever unlinked assessments exist.
+          AND LOWER(TRIM(COALESCE(n.value, b.label))) <> 'weekly test'
+
         ORDER BY assessment_date DESC NULLS LAST, option_name;
     """)
 
