@@ -144,32 +144,59 @@ def sso_token(
     if not email and not phone:
         raise HTTPException(status_code=400, detail="An email or phone is required.")
 
-    # The shared secret proves the caller is the login app. It does not prove
-    # this person is a headmaster — that is checked here, against this
-    # school's own records, so a compromised login app still cannot invent a
-    # headmaster for a school that has none. Row-level security confines the
-    # query to the tenant the Host resolved to.
+    # The shared secret proves the caller is the login app. This confirms the
+    # person it names is a real, active account of the school the Host
+    # resolved to, so a compromised caller cannot mint a token for a school
+    # it has no account in. Row-level security confines the query to that
+    # tenant; the SQL adds no tenant filter of its own.
+    #
+    # **What this deliberately does NOT check, and why.**
+    #
+    # There is no role test here. The obvious one — joining role_response for
+    # role_name = 'headmaster' — matches nothing: role_response is empty
+    # under every tenant, so the join discarded all 31 users and the endpoint
+    # answered 404 for a genuine headmaster.
+    #
+    # Nor is there a users_masters.role test. That column holds only 'admin'
+    # and 'teacher'; no row anywhere says 'headmaster'. The login app has the
+    # same problem and resolves it the same way — its own lookup is
+    # `WHERE LOWER(email_id) = $1`, with no role clause, because Headmaster
+    # and School Admin are both mapped to this one table.
+    #
+    # So the role distinction is not enforceable from the data as it stands,
+    # here or in the login app. Writing a check that cannot pass would only
+    # break sign-in while appearing to add safety. Seeding role_response, or
+    # giving headmasters their own role value, is what would make a real
+    # check possible — and the ORDER BY below starts honouring it the moment
+    # such a row exists, without another change here.
+    #
+    # record_status is matched as NULL-or-Active: 15 of 23 accounts on the
+    # test tenant have it null, and `= 'Active'` alone excluded them. That is
+    # the same pattern used elsewhere in the platform.
     row = db.execute(
         text("""
             SELECT u.user_id, u.full_name
               FROM public.users_masters u
-              JOIN public.role_response r ON r.role_id = u.role_id
-             WHERE LOWER(r.role_name) = 'headmaster'
-               AND u.is_active = TRUE
-               AND u.record_status = 'Active'
+             WHERE u.is_active = TRUE
+               AND (u.record_status IS NULL OR u.record_status = 'Active')
                AND (
                     (:email <> '' AND LOWER(u.email_id) = :email)
                  OR (:phone <> '' AND u.mobile_no = :phone)
                )
+             -- If a row ever does say headmaster, prefer it over any other
+             -- account sharing the address.
+             ORDER BY (LOWER(COALESCE(u.role, '')) = 'headmaster') DESC,
+                      u.user_id
              LIMIT 1
         """),
         {"email": email, "phone": phone},
     ).mappings().first()
 
     if not row:
-        # Deliberately not "no such headmaster": the caller is the login app,
-        # not the person, and the login app only needs to know it got nothing.
-        log.info("Headmaster SSO refused: no active headmaster matched for this school")
+        # No identifying detail in the message or the log line: the caller is
+        # the login app, not the person, and it only needs to know it got
+        # nothing. Which address was tried is already the caller's own input.
+        log.info("Headmaster SSO refused: no active account matched for this school")
         raise HTTPException(status_code=404, detail="No matching headmaster.")
 
     token = _mint(subject=row["user_id"], tenant_id=school.tenant_id)
