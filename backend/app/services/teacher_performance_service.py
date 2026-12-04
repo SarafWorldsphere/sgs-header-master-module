@@ -122,7 +122,50 @@ def get_teacher_performance_activity(
                 tl.teacher_id,
                 tm.full_name AS teacher_name,
                 cm.class_name,
-                sm.subject_name
+                sm.subject_name,
+
+                -- How far through the syllabus this class and subject was on
+                -- the day of this period.
+                --
+                -- "Partly" on its own tells a headmaster a period was not
+                -- finished but not how much was covered. The teacher already
+                -- ticks the sub-topics in Daily Marking; this counts them.
+                --
+                -- Counted up to and including this row's date, not overall, so
+                -- reading down the list shows progress rather than repeating
+                -- today's figure against every past period.
+                --
+                -- Activities are excluded: running one is not progress through
+                -- the syllabus. This is the same rule the faculty screen uses,
+                -- so the two show the same number for the latest period.
+                --
+                -- NULL, not 0, when the class has no lesson plan items at all:
+                -- "not set up" and "nothing covered" are different answers, and
+                -- every plan saved before the items release has none.
+                -- Both counts are DISTINCT on item_id. The join multiplies
+                -- rows: an item ticked in three different periods has three
+                -- log rows, and counting those would push the figure over
+                -- 100%.
+                (
+                    SELECT CASE
+                        WHEN COUNT(DISTINCT i.item_id) = 0 THEN NULL
+                        ELSE ROUND(
+                            COUNT(DISTINCT d.item_id) * 100.0
+                            / COUNT(DISTINCT i.item_id)
+                        )::INT
+                    END
+                    FROM public.lesson_plan_items i
+                    LEFT JOIN public.daily_marking_item_logs d
+                           ON d.tenant_id = i.tenant_id
+                          AND d.item_id   = i.item_id
+                          AND d.is_completed
+                          AND d.log_date <= tl.log_date::date
+                    WHERE i.tenant_id   = tl.tenant_id
+                      AND i.class_id    = tl.class_id
+                      AND i.subject_id  = tl.subject_id
+                      AND i.item_type   = 'subtopic'
+                ) AS syllabus_percent
+
             FROM public.teaching_log tl
 
             LEFT JOIN public.teacher_master tm

@@ -812,6 +812,7 @@ const handleGenerateReport = async () => {
                                   <th>Subject</th>
                                   <th>Period</th>
                                   <th>Status</th>
+                                  <th>Syllabus</th>
                                   <th>Remarks</th>
                                 </tr>
                               </thead>
@@ -846,6 +847,21 @@ const handleGenerateReport = async () => {
 
                                       <td>
                                         {item.status || "-"}
+                                      </td>
+
+                                      {/*
+                                        How much of the subject's syllabus was
+                                        covered as at this date. A dash means
+                                        the class has no lesson plan sub-topics
+                                        to count yet, which is not the same as
+                                        nothing covered — so it must not read
+                                        as 0%.
+                                      */}
+                                      <td>
+                                        {item.syllabus_percent === null ||
+                                        item.syllabus_percent === undefined
+                                          ? "-"
+                                          : `${item.syllabus_percent}%`}
                                       </td>
 
                                       <td>
