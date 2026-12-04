@@ -24,7 +24,11 @@ class Settings(BaseSettings):
     # All four default to None. Missing configuration makes /sso-token answer
     # 503 rather than mint something unverifiable, and leaves every other
     # route in this service working exactly as before.
-    SGS_SSO_SECRET: str | None = None
+    # The login app sends this in X-Headmaster-SSO-Secret. It is deliberately
+    # NOT the SGS_SSO_SECRET the other roles share: compromising the faculty
+    # or parent hand-off must not also mint headmaster tokens, so the login
+    # app holds a separate secret for this one route.
+    SGS_HEADMASTER_SSO_SECRET: str | None = None
     SYLLABUS_PLANNER_JWT_SECRET: str | None = None
     SYLLABUS_PLANNER_SSO_ISSUER: str | None = None
     SYLLABUS_PLANNER_SSO_AUDIENCE: str | None = None

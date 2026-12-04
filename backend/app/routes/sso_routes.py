@@ -106,7 +106,10 @@ def sso_token(
     body: SsoTokenRequest,
     request: Request,
     db: Session = Depends(get_db),
-    x_sso_secret: str | None = Header(default=None, alias="X-SSO-Secret"),
+    # X-Headmaster-SSO-Secret, not X-SSO-Secret: the login app sends a secret
+    # reserved for this route, so the one shared with the faculty and parent
+    # hand-offs cannot be replayed here.
+    x_sso_secret: str | None = Header(default=None, alias="X-Headmaster-SSO-Secret"),
 ):
     """
     Mint a short-lived SSO token for a headmaster the login app has verified.
@@ -116,7 +119,7 @@ def sso_token(
     dropping them on a dashboard with no planner session.
     """
     if not (
-        settings.SGS_SSO_SECRET
+        settings.SGS_HEADMASTER_SSO_SECRET
         and settings.SYLLABUS_PLANNER_JWT_SECRET
         and settings.SYLLABUS_PLANNER_SSO_ISSUER
         and settings.SYLLABUS_PLANNER_SSO_AUDIENCE
@@ -127,7 +130,9 @@ def sso_token(
 
     # compare_digest, not ==: a plain comparison returns as soon as two bytes
     # differ, and the time it takes leaks how much of the secret was right.
-    if not x_sso_secret or not hmac.compare_digest(x_sso_secret, settings.SGS_SSO_SECRET):
+    if not x_sso_secret or not hmac.compare_digest(
+        x_sso_secret, settings.SGS_HEADMASTER_SSO_SECRET
+    ):
         raise HTTPException(status_code=401, detail="Not authorised.")
 
     try:
