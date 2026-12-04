@@ -87,6 +87,16 @@ function getAssessmentPercentage(assessment) {
   return (marks / maximum) * 100;
 }
 
+function getAssessmentTypeLabel(assessment) {
+  return String(
+    assessment.exam_name ||
+      assessment.exam_type ||
+      assessment.assessment_type ||
+      assessment.report_category ||
+      "",
+  ).trim();
+}
+
 function getValidAttempts(assessments) {
   return assessments
     .filter((assessment) => assessment.is_absent !== true)
@@ -103,6 +113,211 @@ function getValidAttempts(assessments) {
         assessment.maximum !== null &&
         assessment.maximum > 0,
     );
+}
+
+function compareStableIds(left, right) {
+  const leftNumber = toNumber(left);
+  const rightNumber = toNumber(right);
+  if (leftNumber !== null && rightNumber !== null && leftNumber !== rightNumber) {
+    return leftNumber - rightNumber;
+  }
+  return String(left ?? "").localeCompare(String(right ?? ""), undefined, {
+    numeric: true,
+  });
+}
+
+function getAssessmentGroups(assessments, studentId) {
+  const groups = new Map();
+  assessments.forEach((assessment, index) => {
+    if (
+      assessment.student_id !== null &&
+      assessment.student_id !== undefined &&
+      String(assessment.student_id) !== String(studentId)
+    ) {
+      return;
+    }
+
+    const assessmentId = assessment.assessment_id;
+    const key =
+      assessmentId === null || assessmentId === undefined
+        ? `row:${index}`
+        : `assessment:${assessmentId}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        id: assessmentId ?? key,
+        metadata: assessment,
+        records: [],
+      });
+    }
+    groups.get(key).records.push(assessment);
+  });
+
+  return [...groups.values()]
+    .map((group) => {
+      const subjects = new Map();
+      group.records.forEach((record) => {
+        const subject = String(record.subject || "").trim();
+        if (!subject) return;
+        const subjectKey = subject.toLocaleLowerCase();
+        const current = subjects.get(subjectKey) || {
+          key: subjectKey,
+          subject,
+          marks: 0,
+          maximum: 0,
+          validRecords: 0,
+          absent: false,
+          recorded: true,
+        };
+        current.absent = current.absent || record.is_absent === true;
+        const marks = toNumber(record.marks_obtained);
+        const maximum = toNumber(record.max_marks);
+        if (
+          record.is_absent !== true &&
+          marks !== null &&
+          maximum !== null &&
+          maximum > 0
+        ) {
+          current.marks += marks;
+          current.maximum += maximum;
+          current.validRecords += 1;
+        }
+        subjects.set(subjectKey, current);
+      });
+
+      const subjectList = [...subjects.values()].map((item) => ({
+        ...item,
+        percentage:
+          item.validRecords > 0 && item.maximum > 0
+            ? (item.marks / item.maximum) * 100
+            : null,
+      }));
+      const normalizedSubjects = new Map(
+        subjectList.map((item) => [item.key, item]),
+      );
+      const obtained = subjectList.reduce(
+        (total, item) => total + (item.percentage === null ? 0 : item.marks),
+        0,
+      );
+      const maximum = subjectList.reduce(
+        (total, item) => total + (item.percentage === null ? 0 : item.maximum),
+        0,
+      );
+      const assessmentDate = group.metadata.assessment_date;
+      const timestamp = assessmentDate
+        ? new Date(assessmentDate).getTime()
+        : Number.NaN;
+      const name =
+        group.metadata.assessment_name ||
+        group.metadata.exam_name ||
+        "Assessment";
+      const idLabel =
+        group.metadata.assessment_id === null ||
+        group.metadata.assessment_id === undefined
+          ? ""
+          : ` · #${group.metadata.assessment_id}`;
+
+      return {
+        ...group,
+        subjects: normalizedSubjects,
+        subjectList,
+        timestamp: Number.isNaN(timestamp) ? null : timestamp,
+        overallPercentage: maximum > 0 ? (obtained / maximum) * 100 : null,
+        label: `${name} · ${formatDate(assessmentDate)}${idLabel}`,
+      };
+    })
+    .sort((left, right) => {
+      if (left.timestamp !== right.timestamp) {
+        if (left.timestamp === null) return -1;
+        if (right.timestamp === null) return 1;
+        return left.timestamp - right.timestamp;
+      }
+      return compareStableIds(left.id, right.id);
+    });
+}
+
+function assessmentsAreCompatible(latest, previous) {
+  const fields = [
+    "assessment_type",
+    "report_category",
+    "exam_type",
+    "academic_year",
+    "class_id",
+    "class_name",
+    "section",
+  ];
+  return fields.every((field) => {
+    const latestValue = latest.metadata?.[field];
+    const previousValue = previous.metadata?.[field];
+    if (
+      latestValue === null ||
+      latestValue === undefined ||
+      String(latestValue).trim() === "" ||
+      previousValue === null ||
+      previousValue === undefined ||
+      String(previousValue).trim() === ""
+    ) {
+      return true;
+    }
+    return (
+      String(latestValue).trim().toLocaleLowerCase() ===
+      String(previousValue).trim().toLocaleLowerCase()
+    );
+  });
+}
+
+function getHistoryComparison(groups) {
+  const latest = groups[groups.length - 1] || null;
+  let previous = null;
+  if (latest) {
+    for (let index = groups.length - 2; index >= 0; index -= 1) {
+      const candidate = groups[index];
+      const sharesSubject = [...latest.subjects.keys()].some((subjectKey) =>
+        candidate.subjects.has(subjectKey),
+      );
+      if (sharesSubject && assessmentsAreCompatible(latest, candidate)) {
+        previous = candidate;
+        break;
+      }
+    }
+  }
+
+  const subjectKeys = new Set([
+    ...(latest ? [...latest.subjects.keys()] : []),
+    ...(previous ? [...previous.subjects.keys()] : []),
+  ]);
+  const comparisons = [...subjectKeys]
+    .map((key) => {
+      const latestSubject = latest?.subjects.get(key) || null;
+      const previousSubject = previous?.subjects.get(key) || null;
+      const difference =
+        latestSubject?.percentage !== null &&
+        latestSubject?.percentage !== undefined &&
+        previousSubject?.percentage !== null &&
+        previousSubject?.percentage !== undefined
+          ? latestSubject.percentage - previousSubject.percentage
+          : null;
+      const roundedDifference =
+        difference === null ? null : Number(difference.toFixed(2));
+      return {
+        key,
+        subject:
+          latestSubject?.subject || previousSubject?.subject || key,
+        latest: latestSubject,
+        previous: previousSubject,
+        difference: roundedDifference,
+        status:
+          roundedDifference === null
+            ? "unavailable"
+            : roundedDifference > 0
+              ? "improved"
+              : roundedDifference < 0
+                ? "declined"
+                : "unchanged",
+      };
+    })
+    .sort((left, right) => left.subject.localeCompare(right.subject));
+
+  return { latest, previous, comparisons };
 }
 
 function getComparableSummary(targetAttempts, peers, studentId, section) {
@@ -219,15 +434,64 @@ function SectionCard({ title, icon: Icon, children, className = "" }) {
 }
 
 function CustomTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
+  const availablePayload = payload?.filter(
+    (item) => item.value !== null && item.value !== undefined,
+  );
+  if (!active || !availablePayload?.length) return null;
   return (
     <div className={styles.tooltip}>
       {label && <strong>{label}</strong>}
-      {payload.map((item) => (
+      {availablePayload.map((item) => (
         <span key={item.dataKey} style={{ color: item.color || item.fill }}>
           {item.name}: {formatPercentage(item.value)}
         </span>
       ))}
+    </div>
+  );
+}
+
+function HistoryTrendTooltip({ active, payload, subjects }) {
+  const point = payload?.[0]?.payload;
+  if (!active || !point) return null;
+
+  return (
+    <div className={styles.tooltip}>
+      <strong>{point.examName}</strong>
+      <span>{point.assessmentDate}</span>
+      {point.assessmentId && <span>Assessment ID: {point.assessmentId}</span>}
+      {point.assessmentType && (
+        <span>Exam / assessment type: {point.assessmentType}</span>
+      )}
+      {point.academicYear && <span>Academic year: {point.academicYear}</span>}
+      {(point.className || point.section) && (
+        <span>
+          Class / section: {[point.className, point.section].filter(Boolean).join(" · ")}
+        </span>
+      )}
+      {subjects.map((subject) => {
+        const result = point.historyResults[subject.key];
+        const status =
+          !result || result.percentage === null
+            ? result?.absent
+              ? "Absent"
+              : "Missing"
+            : result.percentage >= PASS_PERCENTAGE
+              ? "Pass"
+              : "Fail";
+        const value =
+          status === "Absent" || status === "Missing"
+            ? status
+            : `${result.marks} / ${result.maximum} · ${formatPercentage(result.percentage)} · ${status}`;
+        const change =
+          result?.change === null || result?.change === undefined
+            ? ""
+            : ` · ${result.change > 0 ? "+" : ""}${result.change.toFixed(1)} pp vs previous recorded attempt`;
+        return (
+          <span key={subject.key} style={{ color: subject.color }}>
+            {subject.subject}: {value}{change}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -287,6 +551,8 @@ export default function StudentProfileDrawer({
   const [retryCount, setRetryCount] = useState(0);
   const [historyType, setHistoryType] = useState("");
   const [historySubject, setHistorySubject] = useState("");
+  const historyGraphRef = useRef(null);
+  const [historyGraphViewportWidth, setHistoryGraphViewportWidth] = useState(0);
 
   const studentId = student?.student_id;
   const requestKey = `${studentId}:${retryCount}`;
@@ -378,6 +644,25 @@ export default function StudentProfileDrawer({
     };
   }, [onClose, student]);
 
+  useEffect(() => {
+    if (activeTab !== "history") return undefined;
+    const viewport = historyGraphRef.current;
+    if (!viewport) return undefined;
+
+    const updateWidth = () => {
+      setHistoryGraphViewportWidth(viewport.clientWidth);
+    };
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateWidth);
+      return () => window.removeEventListener("resize", updateWidth);
+    }
+
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [activeTab, historySubject, historyType, reportState]);
+
   const profileStudent = profile?.student || student || {};
   const parents = Array.isArray(profile?.parents) ? profile.parents : [];
   const primaryParent =
@@ -397,7 +682,7 @@ export default function StudentProfileDrawer({
     () =>
       [...new Set(
         reportAssessments
-          .map((assessment) => String(assessment.assessment_type || assessment.report_category || "").trim())
+          .map(getAssessmentTypeLabel)
           .filter(Boolean),
       )].sort((a, b) => a.localeCompare(b)),
     [reportAssessments],
@@ -414,9 +699,7 @@ export default function StudentProfileDrawer({
   const filteredHistory = useMemo(
     () =>
       reportAssessments.filter((assessment) => {
-        const type = String(
-          assessment.assessment_type || assessment.report_category || "",
-        ).trim();
+        const type = getAssessmentTypeLabel(assessment);
         const subject = String(assessment.subject || "").trim();
         return (
           (!historyType || type === historyType) &&
@@ -429,6 +712,109 @@ export default function StudentProfileDrawer({
     () => getValidAttempts(reportAssessments),
     [reportAssessments],
   );
+  const examHistory = useMemo(() => {
+    const groups = getAssessmentGroups(reportAssessments, studentId);
+    const comparison = getHistoryComparison(groups);
+    const subjectNames = new Map();
+    groups.forEach((group) => {
+      group.subjectList.forEach((item) => {
+        if (!subjectNames.has(item.key)) subjectNames.set(item.key, item.subject);
+      });
+    });
+    const subjects = [...subjectNames.entries()]
+      .sort((left, right) => left[1].localeCompare(right[1]))
+      .map(([key, subject], index) => ({
+        key: `historySubject${index}`,
+        subject,
+        subjectKey: key,
+        color: `hsl(${Math.round(index * 137.508) % 360} 72% 68%)`,
+      }));
+    return { comparison, subjects };
+  }, [reportAssessments, studentId]);
+  const filteredHistoryTrend = useMemo(() => {
+    const trendAssessments = reportAssessments.filter((assessment) => {
+      const type = getAssessmentTypeLabel(assessment);
+      return !historyType || type === historyType;
+    });
+    const allGroups = getAssessmentGroups(trendAssessments, studentId);
+    const selectedSubjectKey = historySubject.toLocaleLowerCase();
+    const groups = historySubject
+      ? allGroups.filter((group) => group.subjects.has(selectedSubjectKey))
+      : allGroups;
+    const availableSubjects = new Set(
+      groups.flatMap((group) => group.subjectList.map((item) => item.key)),
+    );
+    const subjects = examHistory.subjects.filter((item) =>
+      availableSubjects.has(item.subjectKey) &&
+      (!historySubject ||
+        item.subject.toLocaleLowerCase() ===
+          historySubject.toLocaleLowerCase()),
+    );
+    const dateCounts = new Map();
+    groups.forEach((group) => {
+      const dateLabel = group.timestamp === null
+        ? "Date unavailable"
+        : new Date(group.timestamp).toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+            year: "2-digit",
+          });
+      dateCounts.set(dateLabel, (dateCounts.get(dateLabel) || 0) + 1);
+    });
+    const previousScores = new Map();
+    const data = groups.map((group, index) => {
+      const metadata = group.metadata;
+      const dateLabel = group.timestamp === null
+        ? "Date unavailable"
+        : new Date(group.timestamp).toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+            year: "2-digit",
+          });
+      const idSuffix =
+        dateCounts.get(dateLabel) > 1
+          ? ` #${metadata.assessment_id ?? index + 1}`
+          : "";
+      const point = {
+        label: `${dateLabel}${idSuffix}`,
+        assessmentId: metadata.assessment_id,
+        examName:
+          metadata.assessment_name || metadata.exam_name || "Assessment",
+        assessmentDate: formatDate(metadata.assessment_date),
+        assessmentType: getAssessmentTypeLabel(metadata),
+        academicYear: metadata.academic_year || "",
+        className: metadata.class_name || "",
+        section: metadata.section || "",
+        historyResults: {},
+      };
+      subjects.forEach((subject) => {
+        const result = group.subjects.get(subject.subjectKey) || null;
+        point[subject.key] = result?.percentage ?? null;
+        const previousPercentage = previousScores.get(subject.subjectKey);
+        point.historyResults[subject.key] = result
+          ? {
+              ...result,
+              change:
+                result.percentage === null ||
+                previousPercentage === undefined
+                  ? null
+                  : result.percentage - previousPercentage,
+            }
+          : null;
+        if (result?.percentage !== null && result?.percentage !== undefined) {
+          previousScores.set(subject.subjectKey, result.percentage);
+        }
+      });
+      return point;
+    });
+    return { data, subjects };
+  }, [
+    examHistory.subjects,
+    historySubject,
+    historyType,
+    reportAssessments,
+    studentId,
+  ]);
 
   const classResult =
     classAnalytics?.status === "loaded"
@@ -937,19 +1323,176 @@ export default function StudentProfileDrawer({
   }
 
   function renderHistory() {
+    const { latest, previous, comparisons } = examHistory.comparison;
+    const historyChartWidth = Math.max(
+      historyGraphViewportWidth,
+      filteredHistoryTrend.data.length * 120,
+      320,
+    );
+    const counts = comparisons.reduce(
+      (total, item) => {
+        if (item.status !== "unavailable") total[item.status] += 1;
+        return total;
+      },
+      { improved: 0, declined: 0, unchanged: 0 },
+    );
+    const unavailableCount = comparisons.filter(
+      (item) => item.status === "unavailable",
+    ).length;
+    const overallChange =
+      latest?.overallPercentage !== null &&
+      latest?.overallPercentage !== undefined &&
+      previous?.overallPercentage !== null &&
+      previous?.overallPercentage !== undefined
+        ? latest.overallPercentage - previous.overallPercentage
+        : null;
+
     return renderReportState(
       reportAssessments.length === 0 ? (
-        <EmptyState>No assessment history is available for this student.</EmptyState>
+        <SectionCard title="Exam history and progress" icon={TrendingUp}>
+          <EmptyState>
+            No exam data is available in this student report.
+          </EmptyState>
+        </SectionCard>
       ) : (
         <>
+          <SectionCard title="Latest exam comparison" icon={TrendingUp}>
+            <div className={styles.historySummaryGrid}>
+              <MetricCard
+                label="Latest exam overall"
+                value={formatPercentage(latest?.overallPercentage)}
+                detail={latest?.label || "No exam data"}
+              />
+              <MetricCard
+                label="Previous compatible exam"
+                value={formatPercentage(previous?.overallPercentage)}
+                detail={
+                  previous?.label || "No compatible earlier exam"
+                }
+              />
+              <MetricCard
+                label="Overall improvement / decline"
+                value={
+                  overallChange === null
+                    ? "—"
+                    : `${overallChange > 0 ? "+" : ""}${overallChange.toFixed(1)} pp`
+                }
+                detail={
+                  overallChange === null
+                    ? "Requires valid marks in both exams"
+                    : overallChange > 0
+                      ? "Improved"
+                      : overallChange < 0
+                        ? "Declined"
+                        : "No change"
+                }
+              />
+              <MetricCard
+                label="Improved subjects"
+                value={counts.improved}
+                detail={`${unavailableCount} unavailable comparisons`}
+              />
+              <MetricCard
+                label="Declined subjects"
+                value={counts.declined}
+                detail={`${unavailableCount} unavailable comparisons`}
+              />
+              <MetricCard
+                label="Unchanged subjects"
+                value={counts.unchanged}
+                detail={`${unavailableCount} unavailable comparisons`}
+              />
+            </div>
+
+            {previous ? (
+              <div className={styles.tableWrap}>
+                <table className={styles.detailTable}>
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th>Previous marks / percentage</th>
+                      <th>Latest marks / percentage</th>
+                      <th>Difference</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparisons.map((item) => {
+                      const subjectColor = examHistory.subjects.find(
+                        (entry) => entry.subjectKey === item.key,
+                      )?.color;
+                      const resultText = (result) => {
+                        if (!result) return "Not recorded";
+                        if (result.percentage === null) {
+                          return result.absent ? "Absent" : "Marks unavailable";
+                        }
+                        return `${result.marks} / ${result.maximum}`;
+                      };
+                      const statusClass =
+                        item.status === "improved"
+                          ? styles.historyImproved
+                          : item.status === "declined"
+                            ? styles.historyDeclined
+                            : item.status === "unchanged"
+                              ? styles.historyUnchanged
+                              : styles.mutedText;
+                      return (
+                        <tr key={item.key}>
+                          <td>
+                            <span
+                              className={styles.historySubjectName}
+                              style={{ "--subject-color": subjectColor }}
+                            >
+                              {item.subject}
+                            </span>
+                          </td>
+                          {[item.previous, item.latest].map((result, index) => (
+                            <td key={index}>
+                              <span className={styles.historyResult}>
+                                {resultText(result)}
+                                <small>{formatPercentage(result?.percentage)}</small>
+                              </span>
+                            </td>
+                          ))}
+                          <td>
+                            {item.difference === null
+                              ? "—"
+                              : `${item.difference > 0 ? "+" : ""}${item.difference.toFixed(2)} pp`}
+                          </td>
+                          <td className={statusClass}>
+                            {item.status === "unavailable"
+                              ? "Comparison unavailable"
+                              : item.status}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className={styles.inlineNotice}>
+                {latest
+                  ? "No earlier exam with a compatible category and overlapping subjects is available for comparison."
+                  : "No exam data is available for comparison."}
+              </p>
+            )}
+            {unavailableCount > 0 && previous && (
+              <p className={styles.inlineNotice}>
+                Comparisons with absent, missing, or invalid marks are shown as
+                unavailable and are not counted as zero.
+              </p>
+            )}
+          </SectionCard>
+
           <div className={styles.historyFilters}>
             <label>
-              Assessment type
+              Assessment / exam type
               <select
                 value={historyType}
                 onChange={(event) => setHistoryType(event.target.value)}
               >
-                <option value="">All types</option>
+                <option value="">All exams</option>
                 {historyTypes.map((type) => (
                   <option key={type} value={type}>{type}</option>
                 ))}
@@ -968,6 +1511,112 @@ export default function StudentProfileDrawer({
               </select>
             </label>
           </div>
+
+          <SectionCard title="All exams performance trend" icon={TrendingUp}>
+            {filteredHistoryTrend.data.length === 0 ||
+            filteredHistoryTrend.subjects.length === 0 ? (
+              <EmptyState>
+                No subject results match the selected history filters.
+              </EmptyState>
+            ) : (
+              <>
+                <div className={styles.historyTrendFrame}>
+                  <div className={styles.historyTrendAxis} aria-hidden="true">
+                    <LineChart
+                      width={56}
+                      height={310}
+                      data={filteredHistoryTrend.data}
+                      margin={{ top: 10, right: 0, bottom: 36, left: 0 }}
+                    >
+                      <XAxis
+                        dataKey="label"
+                        height={36}
+                        tick={false}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        width={48}
+                        domain={[0, 100]}
+                        tick={{ fill: "#aeb8d3", fontSize: 10 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={(value) => `${value}%`}
+                      />
+                    </LineChart>
+                  </div>
+                  <div
+                    className={styles.historyTrendScroll}
+                    ref={historyGraphRef}
+                    role="region"
+                    aria-label="Scrollable exam performance trend"
+                    tabIndex={0}
+                  >
+                    <LineChart
+                      width={historyChartWidth}
+                      height={310}
+                      data={filteredHistoryTrend.data}
+                      margin={{ top: 10, right: 18, bottom: 36, left: 0 }}
+                    >
+                      <CartesianGrid
+                        stroke="#34405c"
+                        strokeDasharray="3 5"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="label"
+                        interval={0}
+                        tick={{ fill: "#aeb8d3", fontSize: 10 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickMargin={8}
+                        height={36}
+                      />
+                      <Tooltip
+                        filterNull={false}
+                        content={
+                          <HistoryTrendTooltip
+                            subjects={filteredHistoryTrend.subjects}
+                          />
+                        }
+                      />
+                      {filteredHistoryTrend.subjects.map((item) => (
+                        <Line
+                          key={item.key}
+                          type="monotone"
+                          dataKey={item.key}
+                          name={item.subject}
+                          stroke={item.color}
+                          strokeWidth={2.5}
+                          connectNulls={false}
+                          dot={{
+                            r: 4,
+                            fill: item.color,
+                            stroke: "#11152b",
+                            strokeWidth: 1.5,
+                          }}
+                          activeDot={{ r: 6 }}
+                        />
+                      ))}
+                    </LineChart>
+                  </div>
+                </div>
+                <div className={styles.historyTrendLegend}>
+                  {filteredHistoryTrend.subjects.map((item) => (
+                    <span key={item.key}>
+                      <i style={{ backgroundColor: item.color }} />
+                      {item.subject}
+                    </span>
+                  ))}
+                </div>
+                <p className={styles.inlineNotice}>
+                  Exams are ordered by date, with same-day exams distinguished
+                  by ID. Absent and missing results appear as gaps.
+                </p>
+              </>
+            )}
+          </SectionCard>
+
           {filteredHistory.length === 0 ? (
             <EmptyState>No assessment history matches these filters.</EmptyState>
           ) : (
@@ -976,7 +1625,7 @@ export default function StudentProfileDrawer({
                 <thead>
                   <tr>
                     <th>Assessment</th>
-                    <th>Type</th>
+                    <th>Exam / assessment type</th>
                     <th>Subject</th>
                     <th>Marks</th>
                     <th>Maximum</th>
@@ -987,13 +1636,19 @@ export default function StudentProfileDrawer({
                 </thead>
                 <tbody>
                   {filteredHistory.map((assessment, index) => {
-                const percentage = getAssessmentPercentage(assessment);
                 const absent = assessment.is_absent === true;
+                const missingMarks =
+                  toNumber(assessment.marks_obtained) === null ||
+                  toNumber(assessment.max_marks) === null ||
+                  toNumber(assessment.max_marks) <= 0;
+                const percentage = absent || missingMarks
+                  ? null
+                  : getAssessmentPercentage(assessment);
                 const result =
                   absent
                     ? "Absent"
-                    : percentage === null
-                      ? "No marks"
+                    : missingMarks || percentage === null
+                      ? "Missing"
                       : percentage >= PASS_PERCENTAGE
                         ? "Pass"
                         : "Fail";
@@ -1005,7 +1660,7 @@ export default function StudentProfileDrawer({
                     }
                   >
                     <td>{assessment.assessment_name || assessment.exam_name || "Assessment"}</td>
-                    <td>{assessment.assessment_type || assessment.report_category || "—"}</td>
+                    <td>{getAssessmentTypeLabel(assessment) || "—"}</td>
                     <td>{assessment.subject || "—"}</td>
                     <td>{assessment.marks_obtained ?? "—"}</td>
                     <td>{assessment.max_marks ?? "—"}</td>

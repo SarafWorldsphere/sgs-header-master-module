@@ -4,7 +4,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 
-import axios from "axios";
 import {
   FileText,
   ChartNoAxesCombined,
@@ -15,11 +14,7 @@ import {
   BookOpen,
   School,
 } from "lucide-react";
-
-const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_BASE_URL,
-  timeout: 30000,
-});
+import api from "@/services/api";
 
 export default function ReportsSection() {
   const [activeReportTab, setActiveReportTab] = useState("student");
