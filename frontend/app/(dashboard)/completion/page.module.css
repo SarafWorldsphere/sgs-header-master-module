@@ -1,0 +1,323 @@
+/* Subject & Chapter Completion.
+   Colours follow the Coverage screen so the two read as one dashboard. */
+
+.container {
+  padding: 24px;
+  color: #e8eaf6;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #8b8fb8;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.control > span {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8b8fb8;
+  font-weight: 600;
+}
+
+.control select,
+.control input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  /* Explicit, not inherited: a dark field with a default colour renders
+     near-black text that cannot be read. */
+  color: #e8eaf6;
+  padding: 9px 11px;
+  font-size: 13px;
+  min-width: 150px;
+  outline: none;
+}
+
+.control select option {
+  /* The OS menu is not themed by the field, so it is set here too. */
+  background: #1c1f45;
+  color: #e8eaf6;
+}
+
+.control select:focus,
+.control input:focus {
+  border-color: #7f77dd;
+  box-shadow: 0 0 0 3px rgba(127, 119, 221, 0.25);
+}
+
+.exportButton {
+  background: #7f77dd;
+  border: none;
+  border-radius: 10px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 16px;
+}
+
+.exportButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Summary cards ─────────────────────────────────────────────────────── */
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.summaryCard {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cardLabel {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8b8fb8;
+  font-weight: 600;
+}
+
+.summaryCard strong {
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.summaryCard strong small {
+  font-size: 14px;
+  font-weight: 400;
+  color: #8b8fb8;
+}
+
+.cardHint {
+  font-size: 11px;
+  color: #6f74a0;
+}
+
+/* ── Tables ────────────────────────────────────────────────────────────── */
+
+.tableWrapper {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  text-align: left;
+  padding: 13px 14px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8b8fb8;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+}
+
+.subjectRow {
+  cursor: pointer;
+}
+
+.subjectRow:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.chevronCell {
+  width: 28px;
+  color: #8b8fb8;
+}
+
+.subjectName {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table td small {
+  color: #8b8fb8;
+}
+
+.progressCell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 150px;
+}
+
+.progressTrack {
+  flex: 1;
+  height: 7px;
+  min-width: 70px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: #7f77dd;
+  transition: width 220ms ease;
+}
+
+/* ── Drill-down ────────────────────────────────────────────────────────── */
+
+.detailCell {
+  background: rgba(0, 0, 0, 0.18);
+  padding: 14px 16px 18px 42px;
+}
+
+.note {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #c9a227;
+  background: rgba(201, 162, 39, 0.1);
+  border: 1px solid rgba(201, 162, 39, 0.25);
+  border-radius: 9px;
+  padding: 9px 11px;
+}
+
+.innerTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.innerTable th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #6f74a0;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+
+.innerTable td {
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.topicCell {
+  /* Long topic names, several of them Telugu and Urdu, wrap rather than
+     stretch the table off screen. */
+  max-width: 340px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* ── Status pills and tones ────────────────────────────────────────────── */
+
+.status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.onTrack {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+}
+
+.behind {
+  background: rgba(234, 179, 8, 0.15);
+  color: #facc15;
+}
+
+.critical {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
+/* On a progress bar the pill's background would be invisible, so the tone
+   classes double as a fill colour. */
+.progressFill.onTrack { background: #4ade80; }
+.progressFill.behind { background: #facc15; }
+.progressFill.critical { background: #f87171; }
+
+.redText { color: #f87171; }
+.amberText { color: #facc15; }
+.muted { color: #6f74a0; }
+
+/* ── States ────────────────────────────────────────────────────────────── */
+
+.message,
+.errorMessage {
+  padding: 22px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #8b8fb8;
+}
+
+.errorMessage {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #f87171;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .container { padding: 16px; }
+  .controls { width: 100%; }
+  .control select, .control input { min-width: 0; width: 100%; }
+  .detailCell { padding-left: 16px; }
+}

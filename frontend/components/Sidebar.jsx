@@ -15,6 +15,7 @@ import {
   CalendarDays,
   LogOut,
   Activity,
+  ListChecks,
 } from "lucide-react";
 
 import LogoutModal from "@/components/LogoutModal";
@@ -33,6 +34,7 @@ export default function Sidebar({ isOpen, onClose }) {
     { id: "teachers", href: "/teachers", label: "Teachers", icon: GraduationCap },
     { id: "reports", href: "/reports", label: "Reports", icon: FileText },
     { id: "coverage", href: "/coverage", label: "Syllabus Coverage", icon: TrendingUp },
+    { id: "completion", href: "/completion", label: "Subject Completion", icon: ListChecks },
     { id: "performance", href: "/performance", label: "Performance", icon: Activity },
     { id: "teacherAlerts", href: "/teacher-alerts", label: "Teacher Alerts", icon: BellRing },
     { id: "notifications", href: "/notifications", label: "Notifications", icon: Bell },

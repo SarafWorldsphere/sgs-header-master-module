@@ -189,6 +189,22 @@ export function allowedPlannerRequest(pathParts, method, searchParams, body) {
       && (!searchParams.has("block_id") || /^\d+$/.test(searchParams.get("block_id")));
   }
 
+  if (method === "GET" && path === "/coverage/completion") {
+    // class_id is required and must be a number: the report is per class, and
+    // an unchecked value would reach the planner's query as-is.
+    if (!/^\d+$/.test(searchParams.get("class_id") || "")) return false;
+    // The optional filters are shape-checked here rather than trusted. A date
+    // that is not a date would be rejected by the planner anyway; refusing it
+    // at the proxy keeps a malformed value off the wire.
+    if (searchParams.has("subject_id")
+        && !/^\d+$/.test(searchParams.get("subject_id"))) return false;
+    if (searchParams.has("as_of_date")
+        && !/^\d{4}-\d{2}-\d{2}$/.test(searchParams.get("as_of_date"))) return false;
+    if (searchParams.has("section")
+        && !/^[\w .-]{1,20}$/.test(searchParams.get("section"))) return false;
+    return true;
+  }
+
   if (method === "GET" && path === "/teacher-alerts") return true;
   if (method === "PATCH" && /^\/teacher-alerts\/\d+$/.test(path)) {
     return body
