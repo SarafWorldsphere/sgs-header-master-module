@@ -27,15 +27,19 @@ export default function Topbar({
         </div>
 
         <div className={styles.profileContent}>
-          <h3>
-            Welcome, {headmaster?.name || headmaster?.full_name || "Headmaster"}
+          <span className={styles.dashboardLabel}>
+            HEADMASTER DASHBOARD
+          </span>
+
+          <h3 className={styles.welcomeTitle}>
+            Welcome, {headmaster?.full_name || headmaster?.name || "Headmaster"}!
           </h3>
-          <p>
-            {headmaster?.role ||
-              headmaster?.role_name ||
-              "Headmaster Access"}
+
+          <p className={styles.welcomeSubtitle}>
+            School-wide performance, teacher metrics, and MIS insights — powered by SWAIS AI.
           </p>
         </div>
+
       </div>
 
       <div className={styles.actions}>
