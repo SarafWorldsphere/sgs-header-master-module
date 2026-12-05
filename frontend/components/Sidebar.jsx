@@ -24,7 +24,7 @@ const menuItems = [
   { label: "Teachers", path: "/teachers", icon: GraduationCap },
   { label: "Reports", path: "/reports", icon: FileText },
   { label: "Notifications", path: "/notifications", icon: Bell },
-  { label: "School Events", path: "/school-events", icon: CalendarDays },
+  { label: "School Events", path: "/events", icon: CalendarDays },
   {
     label: "Platform Activity",
     path: "/platform-activity",
