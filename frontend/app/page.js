@@ -8,7 +8,10 @@ export default function HomePage() {
     dashboardSummary,
     performanceData,
     pieData,
+    dashboardOptions,
+    dashboardError,
     dashboardLoading,
+    unreadCount,
   } = useHeadmaster();
 
   return (
@@ -23,6 +26,10 @@ export default function HomePage() {
         dashboardSummary={dashboardSummary}
         performanceData={performanceData}
         pieData={pieData}
+        dashboardOptions={dashboardOptions}
+        loading={dashboardLoading}
+        error={dashboardError}
+        unreadCount={unreadCount}
       />
     </>
   );

@@ -16,7 +16,6 @@ import { getCached } from "@/services/api";
 import useAuthGuard from "@/hooks/useAuthGuard";
 import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
-import AIToolsModal from "@/components/AIToolsModal";
 
 const HeadmasterContext = createContext(null);
 
@@ -58,7 +57,6 @@ export default function HeadmasterShell({ children }) {
   const router = useRouter();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [openAI, setOpenAI] = useState(false);
 
   const [headmaster, setHeadmaster] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -66,17 +64,23 @@ export default function HeadmasterShell({ children }) {
   const [dashboardSummary, setDashboardSummary] = useState({});
   const [performanceData, setPerformanceData] = useState([]);
   const [pieData, setPieData] = useState([]);
+  const [dashboardOptions, setDashboardOptions] = useState({
+    classes: [],
+    sections: [],
+    subjects: [],
+    assessment_types: [],
+  });
+  const [dashboardError, setDashboardError] = useState("");
 
   const [dashboardLoading, setDashboardLoading] = useState(true);
-
-  const [aiStudents, setAiStudents] = useState([]);
-  const [aiStudentsLoaded, setAiStudentsLoaded] = useState(false);
 
   // ========================================
   // LOAD DASHBOARD DATA
   // ========================================
 
   useEffect(() => {
+    if (!isAuthenticated) return;
+
     let active = true;
 
     const loadDashboard = async () => {
@@ -90,12 +94,26 @@ export default function HeadmasterShell({ children }) {
         setDashboardSummary(data.summary || {});
         setPerformanceData(data.performance || []);
         setPieData(data.pass_fail || []);
+        setDashboardOptions(
+          data.options || {
+            classes: [],
+            sections: [],
+            subjects: [],
+            assessment_types: [],
+          }
+        );
         setHeadmaster(data.headmaster || null);
         setUnreadCount(data.unread_count || 0);
+        setDashboardError("");
       } catch (error) {
         if (!active) return;
 
         logApiError("Dashboard API", error);
+        setDashboardError(
+          error.response?.data?.detail ||
+            error.message ||
+            "Unable to load dashboard data."
+        );
       } finally {
         if (active) {
           setDashboardLoading(false);
@@ -108,43 +126,7 @@ export default function HeadmasterShell({ children }) {
     return () => {
       active = false;
     };
-  }, []);
-
-  // ========================================
-  // LOAD STUDENTS FOR AI TOOLS
-  // USE SHARED API CACHE
-  // ========================================
-
-  useEffect(() => {
-    if (!openAI || aiStudentsLoaded) return;
-
-    let active = true;
-
-    const loadStudentsForAI = async () => {
-      try {
-        const res = await getCached("/students/");
-
-        if (!active) return;
-
-        const students = Array.isArray(res.data)
-          ? res.data
-          : [];
-
-        setAiStudents(students);
-        setAiStudentsLoaded(true);
-      } catch (error) {
-        if (!active) return;
-
-        logApiError("AI Tools Students API", error);
-      }
-    };
-
-    loadStudentsForAI();
-
-    return () => {
-      active = false;
-    };
-  }, [openAI, aiStudentsLoaded]);
+  }, [isAuthenticated]);
 
   // ========================================
   // CONTEXT
@@ -154,6 +136,8 @@ export default function HeadmasterShell({ children }) {
     dashboardSummary,
     performanceData,
     pieData,
+    dashboardOptions,
+    dashboardError,
     dashboardLoading,
     headmaster,
     unreadCount,
@@ -181,19 +165,11 @@ export default function HeadmasterShell({ children }) {
           <Topbar
             headmaster={headmaster}
             notificationCount={unreadCount}
-            onOpenAI={() => setOpenAI(true)}
             onOpenNotifications={() =>
               router.push("/notifications")
             }
             sidebarOpen={sidebarOpen}
             setSidebarOpen={setSidebarOpen}
-          />
-
-          <AIToolsModal
-            open={openAI}
-            onClose={() => setOpenAI(false)}
-            headmaster={headmaster}
-            students={aiStudents}
           />
 
           {children}

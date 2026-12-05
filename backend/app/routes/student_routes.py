@@ -40,17 +40,20 @@ def get_available_exams(db: Session = Depends(get_db)):
     query = text("""
         SELECT
             'EXAM'::text AS option_type,
-            e.exam_id::bigint AS option_id,
-            e.exam_name AS option_name,
-            e.exam_type,
-            e.academic_year,
-            e.start_date AS assessment_date,
+            a.exam_id::bigint AS option_id,
+            COALESCE(
+                MAX(NULLIF(TRIM(a.title), '')),
+                'Exam ' || a.exam_id::text
+            ) AS option_name,
+            MAX(a.assessment_type::text) AS assessment_type,
+            NULL::text AS academic_year,
+            MAX(a.assessment_date) AS assessment_date,
             NULL::bigint AS assessment_id,
             NULL::text AS subject
-        FROM public.sgs_exam_master e
-        WHERE e.exam_id IS NOT NULL
-          AND e.exam_name IS NOT NULL
-          AND TRIM(e.exam_name) <> ''
+        FROM public.sgs_assessments a
+        WHERE a.exam_id IS NOT NULL
+          AND a.record_status = 'Active'
+        GROUP BY a.exam_id
 
         UNION ALL
 
@@ -58,7 +61,7 @@ def get_available_exams(db: Session = Depends(get_db)):
             'ASSESSMENT'::text AS option_type,
             0::bigint AS option_id,
             'Weekly Test'::text AS option_name,
-            'CT'::text AS exam_type,
+            'CT'::text AS assessment_type,
             NULL::text AS academic_year,
             MAX(a.assessment_date) AS assessment_date,
             NULL::bigint AS assessment_id,
@@ -137,34 +140,45 @@ AND (
 def get_progress(db: Session = Depends(get_db)):
     query = """
         SELECT
-            sm.marks_id,
+            r.result_id AS marks_id,
             s.student_id,
             s.full_name,
             c.class_name,
-            c.section_name,
-            sub.subject_name,
-            e.exam_name,
-            e.exam_type,
-            sm.marks_obtained,
-            sm.max_marks,
-            ROUND(
-                (sm.marks_obtained::numeric / NULLIF(sm.max_marks, 0)) * 100,
-                2
-            ) AS percentage,
-            sm.grade,
-            sm.remarks,
-            sm.record_status
-        FROM sgs_student_marks sm
+            COALESCE(
+                NULLIF(TRIM(s.section), ''),
+                c.section_name
+            ) AS section_name,
+            a.subject AS subject_name,
+            a.title AS assessment_name,
+            a.assessment_type::text AS assessment_type,
+            r.marks_obtained,
+            r.is_absent,
+            a.max_marks,
+            CASE
+                WHEN COALESCE(r.is_absent, FALSE)
+                     OR r.marks_obtained IS NULL
+                     OR COALESCE(a.max_marks, 0) <= 0 THEN NULL
+                ELSE ROUND(
+                    (
+                        r.marks_obtained::numeric
+                        / NULLIF(a.max_marks, 0)
+                    ) * 100,
+                    2
+                )
+            END AS percentage,
+            NULL::text AS grade,
+            NULL::text AS remarks,
+            r.record_status
+        FROM public.sgs_assessments a
+        INNER JOIN public.sgs_assessment_results r
+            ON r.assessment_id = a.assessment_id
         LEFT JOIN sgs_student_master s
-            ON sm.student_id = s.student_id
+            ON r.student_id = s.student_id
         LEFT JOIN sgs_class_master c
             ON s.class_id = c.class_id
-        LEFT JOIN sgs_subject_master sub
-            ON sm.subject_id = sub.subject_id
-        LEFT JOIN sgs_exam_master e
-            ON sm.exam_id = e.exam_id
-        WHERE sm.record_status = 'Active'
-        ORDER BY sm.marks_id;
+        WHERE a.record_status = 'Active'
+          AND r.record_status = 'Active'
+        ORDER BY r.result_id;
     """
 
     result = db.execute(text(query)).mappings().all()
@@ -217,9 +231,6 @@ def get_student_assessment_report(
             a.class_name,
             a.section,
             a.exam_id,
-            e.exam_name,
-            e.exam_type,
-            e.academic_year,
             a.max_marks,
 
             r.result_id,
@@ -243,9 +254,6 @@ def get_student_assessment_report(
 
         INNER JOIN public.sgs_assessment_results AS r
             ON r.assessment_id = a.assessment_id
-
-        LEFT JOIN public.sgs_exam_master AS e
-            ON e.exam_id = a.exam_id
 
         WHERE r.student_id = :student_id
           AND a.record_status = 'Active'
