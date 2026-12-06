@@ -94,8 +94,7 @@ const getRows = (data, key) =>
   Array.isArray(data?.[key]) ? data[key] : [];
 
 export default function PlatformActivityPage() {
- 
-  const [activeSection, setActiveSection] = useState("active");
+  const [activeSection, setActiveSection] = useState("recent");
   const [summary, setSummary] = useState({});
   const [roleStats, setRoleStats] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -212,15 +211,6 @@ export default function PlatformActivityPage() {
 
     try {
       const response = await api.get(
-        "/headmaster/platform-activity/recent-events?limit=20&days=7&include_test_data=false"
-      );
-      setEvents(getRows(response.data, "events"));
-    } catch (e) {
-      errors.push("Recent events: " + errorMessage(e));
-    }
-
-    try {
-      const response = await api.get(
         `/headmaster/platform-activity/feature-usage?days=${featureDays}`
       );
       setFeatures(getRows(response.data, "features"));
@@ -237,6 +227,18 @@ export default function PlatformActivityPage() {
 
   const loadDashboardSequence = useCallback(async () => {
     setError("");
+    // 1. Recent Activity first
+    try {
+      const response = await api.get(
+        "/headmaster/platform-activity/recent-events?limit=20&days=7&include_test_data=false"
+      );
+
+      setEvents(getRows(response.data, "events"));
+    } catch (e) {
+      setError("Recent events: " + errorMessage(e));
+    }
+
+  // 2. Remaining dashboard APIs
     await loadOverview();
     await loadUsers();
     await loadRoleUserCounts();
@@ -324,7 +326,6 @@ export default function PlatformActivityPage() {
 
  return (
   <main className={styles.page}>
-       
       <header className={styles.header}>
         <div className={styles.heading}>
           <div className={styles.eyebrow}><Activity size={15} /> PLATFORM ANALYTICS</div>
@@ -392,7 +393,6 @@ export default function PlatformActivityPage() {
             </button>
           ))}
         </div>
-        
         <div className={styles.roleGrid}>
           {roleUserCounts
             .filter((item) => activeRole === "all" || item.role === activeRole)
@@ -676,38 +676,64 @@ export default function PlatformActivityPage() {
       </section>
       )}
 
-
       {activeSection === "recent" && (
-      <section className={styles.panel}>
-        <div className={styles.panelHeading}>
-          <div>
-            <h2><Activity size={19} /> Recent Activity</h2>
-            <p>Latest recorded login, page view and content view events.</p>
+        <section className={styles.panel}>
+          <div className={styles.panelHeading}>
+            <div>
+              <h2>
+                <Activity size={19} /> Recent Activity
+              </h2>
+              <p>
+                Latest recorded login, page view and content view events.
+              </p>
+            </div>
+
+            <span className={styles.subtleBadge}>
+              Last 7 days - {events.length} events
+            </span>
           </div>
-          <span className={styles.subtleBadge}>Last 7 days - {events.length} events</span>
-        </div>
-        <DataTable
-          headers={["User Name", "Role", "Event", "Login method", "Page", "Date & time"]}
-          rows={events.map((event) => [
-            <strong key="id">{event.full_name || event.user_id || "Unknown user"}</strong>,
-            <span className={styles.pill} key="role">{event.role_name || "-"}</span>,
-            <span className={styles.eventType} key="type">{String(event.activity_type || "event").replaceAll("_", " ")}</span>,
-            event.login_method || "-",
-            <span className={styles.path} key="path">{event.page_path || "-"}</span>,
-            formatDate(event.created_at),
-          ])}
-          empty="No recent events recorded."
-        />
-        <p className={styles.note}>Recent events display the recorded user ID. Login logging and user identity mapping may need verification before interpreting missing activity as no login.</p>
-      </section>
+
+          <DataTable
+            headers={[
+              "User Name",
+              "Role",
+              "Event",
+              "Login method",
+              "Page",
+              "Date & time",
+            ]}
+            rows={events.map((event) => [
+              <strong key="name">
+                {event.full_name || "Unknown user"}
+              </strong>,
+
+              <span className={styles.pill} key="role">
+                {event.role_name || "-"}
+              </span>,
+
+              <span className={styles.eventType} key="type">
+                {String(event.activity_type || "event").replaceAll("_", " ")}
+              </span>,
+
+              event.login_method || "-",
+
+              <span className={styles.path} key="path">
+                {event.page_path || "-"}
+              </span>,
+
+              formatDate(event.created_at),
+            ])}
+            empty="No recent events recorded."
+          />
+        </section>
       )}
+
 
       <footer className={styles.footer}>
         <span><School size={15} /> SGS Headmaster Dashboard</span>
         <span>Platform Activity ï¿½ Live API data</span>
       </footer>
         </main>
-     
   );
 }
 

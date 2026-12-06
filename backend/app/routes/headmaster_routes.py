@@ -1062,9 +1062,9 @@ def get_platform_recent_events(
         query = text("""
             SELECT
                 l.log_id,
-                l.user_id,
 
                 COALESCE(
+                    NULLIF(BTRIM(l.user_name), ''),
                     st.full_name,
                     pa.full_name,
                     te.full_name,
@@ -1082,30 +1082,31 @@ def get_platform_recent_events(
 
             LEFT JOIN public.sgs_student_master st
                 ON LOWER(l.user_role) = 'student'
-               AND st.student_id::text = l.user_id
+            AND st.student_id::text = l.user_id
 
             LEFT JOIN public.sgs_parent_master pa
                 ON LOWER(l.user_role) = 'parent'
-               AND pa.phone = l.user_id
+            AND pa.phone = l.user_id
 
             LEFT JOIN public.sgs_teacher_master te
                 ON LOWER(l.user_role) IN ('faculty', 'teacher')
-               AND te.teacher_id::text = l.user_id
+            AND te.teacher_id::text = l.user_id
 
             LEFT JOIN public.sgs_users_masters hm
-                ON LOWER(l.user_role) = 'headmaster'
-               AND hm.user_id::text = l.user_id
+                ON LOWER(l.user_role) IN ('headmaster', 'school admin')
+            AND hm.user_id::text = l.user_id
 
             WHERE l.created_at >= NOW()
-                  - make_interval(days => :days)
+                - make_interval(days => :days)
 
-              AND (
+            AND (
                     :include_test_data = TRUE
                     OR l.user_id NOT LIKE 'TEST_STAGE2_%'
-                  )
+                )
 
             ORDER BY l.created_at DESC
             LIMIT :limit
+
         """)
 
         rows = db.execute(
