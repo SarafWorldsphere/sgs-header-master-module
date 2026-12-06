@@ -168,9 +168,9 @@
   }
 
   .notificationButton {
-    width: 40px;
-    height: 40px;
+     display: none;
   }
+
 }
 
 @media (max-width: 400px) {

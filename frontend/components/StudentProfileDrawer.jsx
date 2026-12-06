@@ -18,6 +18,7 @@ import {
 import {
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
   Legend,
   Line,
@@ -933,7 +934,26 @@ export default function StudentProfileDrawer({
                         <XAxis dataKey="label" tick={{ fill: "#aeb8d3", fontSize: 10 }} axisLine={false} tickLine={false} />
                         <YAxis domain={[0, 100]} tick={{ fill: "#aeb8d3", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(value) => `${value}%`} />
                         <Tooltip content={<CustomTooltip />} />
-                        <Bar dataKey="percentage" name="Percentage" fill="#818cf8" radius={[5, 5, 0, 0]} maxBarSize={42} />
+                        <Bar
+                          dataKey="percentage"
+                          name="Percentage"
+                          radius={[5, 5, 0, 0]}
+                          maxBarSize={42}
+                        >
+                          {comparisonData.map((entry) => (
+                            <Cell
+                              key={entry.label}
+                              fill={
+                                entry.label === "Student"
+                                  ? "#9CA3AF"
+                                  : entry.label === "Section average"
+                                    ? "#34D399"
+                                    : "#F59E0B"
+                              }
+                            />
+                          ))}
+                        </Bar>
+
                       </BarChart>
                   </MeasuredChart>
                   <div className={styles.comparisonNumbers}>
@@ -983,10 +1003,32 @@ export default function StudentProfileDrawer({
                     labelFormatter={(_, payload) => payload?.[0]?.payload?.fullSubject || ""}
                   />
                   <Legend wrapperStyle={{ color: "#b9c3df", fontSize: 11 }} />
-                  <Bar dataKey="percentage" name="Student" fill="#a5b4fc" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  <Bar dataKey="sectionAverage" name="Section average" fill="#6ee7b7" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  <Bar dataKey="classAverage" name="Class average" fill="#34d399" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                </BarChart>
+
+                  <Bar
+                    dataKey="percentage"
+                    name="Student"
+                    fill="#9CA3AF"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+
+                  <Bar
+                    dataKey="sectionAverage"
+                    name="Section average"
+                    fill="#34D399"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+
+                  <Bar
+                    dataKey="classAverage"
+                    name="Class average"
+                    fill="#F59E0B"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+
+                  </BarChart>
             </MeasuredChart>
           </SectionCard>
 
