@@ -148,6 +148,31 @@
 }
 .panelHeading h2 svg { color: #426ec1; flex: 0 0 auto; }
 .panelHeading p { font-size: 12px; }
+.analyticsGrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 17px; max-width: 1600px; margin: 0 auto 22px; }
+.chartPanel { min-width: 0; padding: 21px; border: 1px solid #e7ecf3; border-radius: 15px; background: var(--surface); box-shadow: 0 4px 16px rgba(20, 44, 85, .03); }
+.chartHeading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.chartHeading h2 { margin: 0; color: var(--navy); font-size: 16px; }
+.chartHeading p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.trendChart, .metricBars { display: flex; flex-direction: column; gap: 10px; }
+.trendRow { display: grid; grid-template-columns: 82px minmax(0, 1fr) 54px; gap: 9px; align-items: center; color: #63758c; font-size: 11px; }
+.trendBars, .metricBarRow > div { height: 10px; overflow: hidden; border-radius: 999px; background: #edf1f7; }
+.trendBars { display: flex; flex-direction: column; gap: 2px; }
+.trendBars i, .metricBarRow i { display: block; min-width: 2px; height: 4px; border-radius: inherit; }
+.loginBar { background: #3d73d4; }
+.logoutBar { background: #b07bd8; }
+.trendRow small { text-align: right; color: #7d8ca0; font-size: 10px; }
+.chartLegend { display: flex; gap: 16px; margin-top: 15px; color: #77869a; font-size: 11px; }
+.chartLegend span { display: inline-flex; align-items: center; gap: 5px; }
+.loginDot, .logoutDot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.loginDot { background: #3d73d4; }
+.logoutDot { background: #b07bd8; }
+.metricBarRow { display: grid; grid-template-columns: 55px minmax(0, 1fr) 48px; gap: 10px; align-items: center; color: #63758c; font-size: 12px; }
+.metricBarRow > div { height: 14px; }
+.metricBarRow i { height: 100%; }
+.metricBarRow strong { color: var(--navy); text-align: right; }
+.roleActivityChart { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.roleActivityChart h3 { margin: 0 0 13px; color: var(--navy); font-size: 13px; }
+.roleBar { background: #4e9b9b; }
 .tabs {
   display: flex;
   gap: 6px;
@@ -259,10 +284,60 @@
 .note { margin: 13px 0 0; color: #8794a6; font-size: 10px; line-height: 1.6; }
 .footer { max-width: 1600px; display: flex; justify-content: space-between; gap: 12px; margin: 30px auto 0; color: #8995a5; font-size: 11px; }
 .footer span { display: flex; align-items: center; gap: 7px; }
+.userButton { display: inline-flex; align-items: center; gap: 10px; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.userButton:hover strong { color: #3567c8; }
+.userButton > span:last-child { display: flex; flex-direction: column; gap: 3px; }
+.userButton small { color: #8a97a8; font-size: 10px; }
+.statusActive, .statusInactive { font-size: 11px; font-weight: 700; }
+.statusActive { color: #1c8a62; }
+.statusInactive { color: #b87920; }
+.drawerBackdrop { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: flex-end; background: rgba(15, 31, 58, .42); }
+.drawer { width: min(680px, 100%); height: 100%; overflow: auto; padding: 24px; background: #fff; box-shadow: -8px 0 30px rgba(20, 44, 85, .18); }
+.drawerHeader { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.drawerHeader h2 { margin: 0; color: var(--navy); font-size: 20px; }
+.drawerHeader p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.drawerHeader button { align-self: flex-start; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.historyNote { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+
+.kpiCard {
+  border: 1px solid #2a4168 !important;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.kpiCardActive {
+  border-color: #60a5fa !important;
+  box-shadow: 0 0 0 2px #60a5fa55 !important;
+}
+.drawerBackdrop { background: rgba(3, 10, 24, .78); }
+.drawer {
+  background: linear-gradient(145deg, #101d36, #0d1930);
+  color: #e5edf9;
+  border-left: 1px solid #2a4168;
+  box-shadow: -12px 0 36px rgba(0, 0, 0, .35);
+}
+.drawerHeader h2 { color: #f0f5ff; }
+.drawerHeader p, .historyNote { color: #a9bddb; }
+.drawerHeader button { color: #c4d4ed; }
+.drawer .tableScroll { background: #0b172c !important; border-color: #263b5c; }
+.drawer .table th { background: #172742 !important; color: #a9c2e8 !important; }
+.drawer .table td { color: #dce7f8 !important; border-top-color: #223654 !important; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; color: #a9bddb; font-size: 12px; }
+.pagination button { border: 1px solid #35517b; border-radius: 8px; padding: 8px 12px; background: #172746; color: #eaf2ff; cursor: pointer; }
+.pagination button:disabled { opacity: .45; cursor: not-allowed; }
+.chartYAxis, .chartXAxis { color: #a9bddb; font-size: 11px; font-weight: 700; }
+.chartYAxis { margin: 12px 0 6px; }
+.chartXAxis { margin-top: 6px; text-align: center; }
+.trendChart { display: grid; align-items: end; gap: 8px; min-height: 170px; padding: 18px 8px 4px; overflow-x: auto; background: #0b172c; border: 1px solid #263b5c; border-radius: 10px; }
+.trendItem { display: flex; min-width: 0; height: 140px; flex-direction: column; justify-content: end; align-items: center; gap: 4px; }
+.trendItem b { min-height: 14px; color: #eaf2ff; font-size: 11px; }
+.trendItem span { width: 18px; min-height: 4px; border-radius: 4px 4px 0 0; background: #60a5fa; }
+.trendItem small { color: #a9bddb; font-size: 10px; }
 @media (max-width: 1100px) {
   .page { padding: 23px; }
   .kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .roleGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .analyticsGrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 650px) {
   .page { padding: 16px 12px 24px; }
@@ -286,6 +361,8 @@
   .filters { align-items: stretch; gap: 10px; }
   .filterField { flex: 1 1 calc(50% - 10px); min-width: 0; }
   .searchField { flex: 1 1 100%; min-width: 0; }
+  .periodControl { justify-content: space-between; }
+  .trendRow { grid-template-columns: 70px minmax(0, 1fr) 48px; }
   .panelHeading .subtleBadge { max-width: 120px; text-align: center; white-space: normal; }
   .featureSummary { grid-template-columns: 1fr; gap: 8px; }
   .featureSummary div { flex-direction: row; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; }
@@ -341,6 +418,27 @@
   background: #eaf0f8;
   border: 1px solid #d8e2ef;
   border-radius: 13px;
+}
+.periodControl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  max-width: 1600px;
+  margin: 0 auto 18px;
+  color: #61738b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.periodControl select {
+  min-height: 36px;
+  padding: 8px 30px 8px 10px;
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #243b61;
+  font-size: 12px;
+  font-weight: 700;
 }
 .sectionTab {
   border: 1px solid transparent;

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, Bell, BookOpen, GraduationCap, Info, Percent, Users } from "lucide-react";
+import { AlertTriangle, BookOpen, GraduationCap, Info, Percent, Users } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -105,7 +104,6 @@ export default function DashboardSection({
   },
   loading = false,
   error = "",
-  unreadCount = null,
 }) {
   const [trendPeriod, setTrendPeriod] = useState("monthly");
   const [trendType, setTrendType] = useState("ALL");
@@ -246,10 +244,6 @@ export default function DashboardSection({
   const classSections = options.sections.filter((row) => String(row.class_id) === String(subjectClassId));
   const supportSections = options.sections.filter((row) => String(row.class_id) === String(supportClassId));
   const supportSubjects = options.subjects.filter((row) => !supportClassId || String(row.class_id) === String(supportClassId));
-  const unread = unreadCount === null || unreadCount === undefined || unreadCount === ""
-    ? null
-    : number(unreadCount);
-
   function fetchSupport(page = 1) {
     setSupportLoading(true);
     setSupportError(false);
@@ -607,34 +601,6 @@ export default function DashboardSection({
           )}
         </section>
 
-        <section className={`${styles.panel} ${styles.fullWidth}`} aria-labelledby="alerts-title">
-          <div className={styles.panelHeader}>
-            <div>
-              <p className={styles.panelEyebrow}>SCHOOL-WIDE UPDATES</p>
-              <h3 id="alerts-title">School alerts and insights</h3>
-            </div>
-          </div>
-          {loading ? (
-            <EmptyState>Loading notification summary...</EmptyState>
-          ) : unread === null ? (
-            <EmptyState>Notification summary is not available.</EmptyState>
-          ) : unread > 0 ? (
-            <div className={styles.alertItem}>
-              <div className={styles.alertIcon}>
-                <Bell size={18} aria-hidden="true" />
-              </div>
-              <div className={styles.alertText}>
-                <strong>{formatMetric(unread)} unread notifications</strong>
-                <p>Review the latest school updates and notices.</p>
-              </div>
-              <Link className={styles.alertLink} href="/notifications">
-                View notifications
-              </Link>
-            </div>
-          ) : (
-            <EmptyState icon={Bell}>There are no unread notification alerts.</EmptyState>
-          )}
-        </section>
       </div>
     </main>
   );
