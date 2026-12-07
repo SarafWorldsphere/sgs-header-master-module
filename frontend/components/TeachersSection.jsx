@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { SlidersHorizontal } from "lucide-react";
 
 export default function TeachersSection({
   teachers = [],
@@ -12,6 +13,12 @@ export default function TeachersSection({
   fetchTeachers,
   fetchSubjects,
   fetchTeacherFilters,
+  onStatusChange,
+  total = 0,
+  page = 1,
+  pageSize = 20,
+  onPageChange,
+  onFiltersChange,
 }) {
   const [teacherType, setTeacherType] = useState("all");
   const [selectedSubject, setSelectedSubject] = useState("");
@@ -25,6 +32,7 @@ export default function TeachersSection({
 
   const [filteredTeachers, setFilteredTeachers] = useState(teachers);
   const [searchText, setSearchText] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const [filterLoading, setFilterLoading] = useState(false);
   const [filterError, setFilterError] = useState("");
@@ -33,10 +41,20 @@ export default function TeachersSection({
   // SYNC INITIAL TEACHERS FROM PAGE
   // ==========================================
   useEffect(() => {
-    if (teacherType === "all" && !selectedSubject) {
-      setFilteredTeachers(teachers);
-    }
+    setFilteredTeachers(teachers);
   }, [teachers, teacherType, selectedSubject]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      onFiltersChange?.({
+        teacher_type: teacherType,
+        subject: selectedSubject,
+        status: statusFilter,
+        search: searchText.trim(),
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [teacherType, selectedSubject, statusFilter, searchText, onFiltersChange]);
 
   // ==========================================
   // LOAD TEACHER FILTER OPTIONS
@@ -144,69 +162,6 @@ export default function TeachersSection({
   }, [teacherType, subjectsLoaded, fetchSubjects]);
 
   // ==========================================
-  // FETCH FILTERED TEACHERS
-  // ==========================================
-  useEffect(() => {
-    if (teacherType === "all" && !selectedSubject) {
-      setFilteredTeachers(teachers);
-      setFilterError("");
-      setFilterLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-
-    const loadFilteredTeachers = async () => {
-      try {
-        setFilterLoading(true);
-        setFilterError("");
-
-        const data = await fetchTeachers(
-          teacherType,
-          teacherType === "subject" ? selectedSubject : "",
-          controller.signal
-        );
-
-        if (!controller.signal.aborted) {
-          setFilteredTeachers(
-            Array.isArray(data) ? data : []
-          );
-        }
-      } catch (error) {
-        if (
-          controller.signal.aborted ||
-          axios.isCancel(error)
-        ) {
-          return;
-        }
-
-        console.error("Filtered Teachers API Error:", error);
-
-        setFilterError(
-          error.response?.data?.detail ||
-            error.message ||
-            "Unable to load filtered teachers."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setFilterLoading(false);
-        }
-      }
-    };
-
-    loadFilteredTeachers();
-
-    return () => {
-      controller.abort();
-    };
-  }, [
-    teacherType,
-    selectedSubject,
-    fetchTeachers,
-    teachers,
-  ]);
-
-  // ==========================================
   // SUBJECT DROPDOWN OPTIONS
   // ==========================================
   const subjectOptions = useMemo(
@@ -274,44 +229,7 @@ export default function TeachersSection({
     }));
   };
 
-  // ==========================================
-  // SEARCH TEACHERS AND ASSIGNMENTS
-  // ==========================================
-  const displayedTeachers = useMemo(() => {
-    const search = searchText.trim().toLowerCase();
-
-    if (!search) return filteredTeachers;
-
-    return filteredTeachers.filter((teacher) => {
-      const assignments = getGroupedAssignments(teacher);
-
-      const teacherText = [
-        teacher.full_name,
-        teacher.role,
-        teacher.phone,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      const assignmentText = assignments
-        .map((item) =>
-          [
-            item.className,
-            item.section,
-            item.subjects.join(" "),
-            item.isClassTeacher ? "class teacher" : "",
-          ].join(" ")
-        )
-        .join(" ")
-        .toLowerCase();
-
-      return (
-        teacherText.includes(search) ||
-        assignmentText.includes(search)
-      );
-    });
-  }, [filteredTeachers, searchText]);
+  const displayedTeachers = filteredTeachers;
 
   // ==========================================
   // TEACHER TYPE CHANGE
@@ -329,6 +247,7 @@ export default function TeachersSection({
     setTeacherType("all");
     setSelectedSubject("");
     setSearchText("");
+    setStatusFilter("all");
     setFilterError("");
   };
 
@@ -336,14 +255,38 @@ export default function TeachersSection({
   // UI
   // ==========================================
   return (
-    <div className="page-card teachers-page">
-      <div className="page-header">
-        <h2>Teachers Management</h2>
-      </div>
+    <main className="teachers-page">
+      <header className="teachers-header">
+        <div>
+          <p className="teachers-eyebrow">TEACHER DIRECTORY</p>
+          <h1>Teachers</h1>
+          <p className="teachers-subtitle">Explore teacher profiles, assignments, and status.</p>
+        </div>
+        <div className="teachers-heading-count" aria-label="Total teachers">
+          <strong>{loading || filterLoading ? "..." : total}</strong>
+          <small>teachers</small>
+        </div>
+      </header>
 
       {/* SEARCH AND FILTERS */}
-      <div className="teachers-toolbar">
-        <div className="teacher-filter-group">
+      <section className={`teachers-toolbar ${teacherType === "subject" ? "has-subject-filter" : ""}`} aria-label="Teacher filters">
+        <div className="teacher-filter-group teacher-search-group">
+          <label htmlFor="teacher-search">
+            Search
+          </label>
+
+          <input
+            id="teacher-search"
+            type="search"
+            placeholder="Search name, class, section, subject, phone..."
+            value={searchText}
+            onChange={(event) =>
+              setSearchText(event.target.value)
+            }
+          />
+        </div>
+
+        <div className="teacher-filter-group teacher-type-group">
           <label htmlFor="teacher-type-filter">
             Teacher Type
           </label>
@@ -362,7 +305,7 @@ export default function TeachersSection({
         </div>
 
         {teacherType === "subject" && (
-          <div className="teacher-filter-group">
+          <div className="teacher-filter-group teacher-subject-group">
             <label htmlFor="teacher-subject-filter">
               Subject
             </label>
@@ -390,43 +333,28 @@ export default function TeachersSection({
           </div>
         )}
 
-        <div className="teacher-filter-group teacher-search-group">
-          <label htmlFor="teacher-search">
-            Search
-          </label>
-
-          <input
-            id="teacher-search"
-            type="search"
-            placeholder="Search name, class, section, subject, phone..."
-            value={searchText}
-            onChange={(event) =>
-              setSearchText(event.target.value)
-            }
-          />
-        </div>
-
-        <div className="teachers-count">
-          <strong>
-            {loading || filterLoading
-              ? "..."
-              : displayedTeachers.length}
-          </strong>
-          <span>Teachers</span>
+        <div className="teacher-filter-group teacher-status-group">
+          <label htmlFor="teacher-status-filter">Status</label>
+          <select id="teacher-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="all">All</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
         </div>
 
         {(teacherType !== "all" ||
           selectedSubject ||
-          searchText) && (
+          searchText ||
+          statusFilter !== "all") && (
           <button
             type="button"
             className="teacher-reset-btn"
             onClick={handleReset}
           >
-            Reset
+             Clear filters
           </button>
         )}
-      </div>
+      </section>
 
       {/* FILTER OPTION ERROR */}
       {optionsError && (
@@ -450,8 +378,18 @@ export default function TeachersSection({
       )}
 
       {/* TEACHERS TABLE */}
-      <div className="table-scroll-wrapper">
-        <table className="teachers-table">
+      <section className="teachers-table-panel" aria-label="Teachers list">
+        <div className="teachers-table-heading">
+          <div>
+            <div className="teachers-section-title">
+              <SlidersHorizontal size={17} aria-hidden="true" />
+              <h2>Teacher directory</h2>
+            </div>
+            <p>Showing {total === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total} teachers</p>
+          </div>
+        </div>
+        <div className="table-scroll-wrapper">
+          <table className="teachers-table">
           <thead>
             <tr>
               <th>Teacher ID</th>
@@ -459,25 +397,26 @@ export default function TeachersSection({
               <th>Role</th>
               <th>Assigned Classes & Subjects</th>
               <th>Phone Number</th>
+              <th>Status</th>
             </tr>
           </thead>
 
           <tbody>
             {loading || filterLoading ? (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   Loading teachers...
                 </td>
               </tr>
             ) : error && teacherType === "all" ? (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   Unable to load teachers.
                 </td>
               </tr>
             ) : displayedTeachers.length === 0 ? (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   No teachers found
                 </td>
               </tr>
@@ -538,13 +477,31 @@ export default function TeachersSection({
                     <td className="teacher-phone-cell">
                       {teacher.phone || "-"}
                     </td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`teacher-status-button ${String(teacher.status).toLowerCase() === "active" ? "active" : "inactive"}`}
+                        onClick={() => onStatusChange?.(teacher)}
+                      >
+                        {teacher.status || "Inactive"}
+                      </button>
+                    </td>
                   </tr>
                 );
               })
             )}
           </tbody>
-        </table>
+          </table>
+        </div>
+      <div className="teachers-pagination" aria-label="Teacher pagination">
+        <span>Showing {total === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}</span>
+        <div className="teachers-pagination-controls">
+          <button type="button" onClick={() => onPageChange?.(page - 1)} disabled={page <= 1}>Previous</button>
+          <strong>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</strong>
+          <button type="button" onClick={() => onPageChange?.(page + 1)} disabled={page >= Math.max(1, Math.ceil(total / pageSize))}>Next</button>
+        </div>
       </div>
-    </div>
+      </section>
+    </main>
   );
 }

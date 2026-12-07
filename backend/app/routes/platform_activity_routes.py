@@ -78,7 +78,7 @@ def get_platform_activity(
         daily_rows = db.execute(text(f"""
             SELECT
                 TO_CHAR(days.activity_date, 'YYYY-MM-DD') AS activity_date,
-                COUNT(logs.log_id) FILTER (WHERE LOWER(logs.activity_type) = 'login') AS login_count,
+                COUNT(DISTINCT logs.user_id) FILTER (WHERE LOWER(logs.activity_type) = 'login') AS login_count,
                 COUNT(logs.log_id) FILTER (WHERE LOWER(logs.activity_type) = 'logout') AS logout_count
             FROM generate_series(
                 CURRENT_DATE - (:days - 1) * INTERVAL '1 day',

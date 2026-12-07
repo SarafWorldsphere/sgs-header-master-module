@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, BookOpen, GraduationCap, Info, Percent, Users } from "lucide-react";
 import {
   Bar,
@@ -80,7 +80,7 @@ function ChartTooltip({ active, payload, label }) {
   );
 }
 
-function MetricCard({ icon: Icon, label, value, percentage, loading }) {
+function MetricCard({ icon: Icon, label, value, percentage, loading, active, inactive }) {
   const numeric = number(value);
   return (
     <article className={styles.metricCard}>
@@ -88,6 +88,12 @@ function MetricCard({ icon: Icon, label, value, percentage, loading }) {
       <div className={styles.metricContent}>
         <p>{label}</p>
         <strong>{loading ? "Loading" : formatMetric(numeric, percentage)}</strong>
+        {active !== undefined && inactive !== undefined && (
+          <div className={styles.metricStatus}>
+            <span className={styles.metricActive}>Active {loading ? "—" : formatMetric(number(active))}</span>
+            <span className={styles.metricInactive}>Inactive {loading ? "—" : formatMetric(number(inactive))}</span>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -118,6 +124,8 @@ export default function DashboardSection({
   const [expandedClass, setExpandedClass] = useState(null);
   const [classSearch, setClassSearch] = useState("");
   const [selectedClassIdsState, setSelectedClassIdsState] = useState(null);
+  const [classMenuOpen, setClassMenuOpen] = useState(false);
+  const classSelectRef = useRef(null);
 
   const [subjectClassId, setSubjectClassId] = useState("");
   const [subjectSection, setSubjectSection] = useState("");
@@ -170,6 +178,17 @@ export default function DashboardSection({
   const expandedClassData = selectedClassData.find(
     (item) => String(item.class_id) === String(expandedClass),
   );
+
+  useEffect(() => {
+    if (!classMenuOpen) return undefined;
+    const handleOutsidePointer = (event) => {
+      if (!classSelectRef.current?.contains(event.target)) {
+        setClassMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handleOutsidePointer, true);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointer, true);
+  }, [classMenuOpen]);
 
   const [supportClassId, setSupportClassId] = useState("");
   const [supportSection, setSupportSection] = useState("");
@@ -300,8 +319,8 @@ export default function DashboardSection({
       )}
 
       <section className={styles.metrics} aria-label="School key performance indicators">
-        <MetricCard icon={Users} label="Total Students" value={summary.total_students} loading={loading} />
-        <MetricCard icon={GraduationCap} label="Total Teachers" value={summary.total_teachers} loading={loading} />
+        <MetricCard icon={Users} label="Total Students" value={summary.total_students} active={summary.active_students} inactive={summary.inactive_students} loading={loading} />
+        <MetricCard icon={GraduationCap} label="Total Teachers" value={summary.total_teachers} active={summary.active_teachers} inactive={summary.inactive_teachers} loading={loading} />
         <MetricCard icon={Percent} label="Overall Pass Percentage" value={summary.pass_percentage} percentage loading={loading} />
         <MetricCard icon={BookOpen} label="Total Classes" value={summary.total_classes} loading={loading} />
       </section>
@@ -343,11 +362,16 @@ export default function DashboardSection({
           )}
         </section>
 
-        <section className={styles.panel} aria-labelledby="class-title">
+        <section className={`${styles.panel} ${styles.classComparisonPanel}`} aria-labelledby="class-title">
           <div className={styles.panelHeader}>
             <div><p className={styles.panelEyebrow}>CLASS COMPARISON</p><h3 id="class-title">Class Comparison</h3></div>
             <div className={styles.filters}>
-              <details className={styles.classSelect}>
+              <details
+                ref={classSelectRef}
+                className={styles.classSelect}
+                open={classMenuOpen}
+                onToggle={(event) => setClassMenuOpen(event.currentTarget.open)}
+              >
                 <summary>
                   <span>Select Classes</span>
                   <strong>{selectedClassIds.length} selected</strong>

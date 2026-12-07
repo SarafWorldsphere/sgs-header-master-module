@@ -7,6 +7,16 @@ import {
   Clock, RefreshCw, Search, ChevronDown, AlertCircle,
   School, X
 } from "lucide-react";
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import styles from "./page.module.css";
 
 
@@ -80,6 +90,22 @@ const formatDate = (value) => {
     minute: "2-digit",
   });
 };
+
+const formatTrendDate = (value) => {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return String(value || "");
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+};
+
+function UniqueLoginTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className={styles.uniqueLoginTooltip}>
+      <strong>{formatTrendDate(label)}</strong>
+      <span>{Number(payload[0].value || 0).toLocaleString("en-IN")} unique users</span>
+    </div>
+  );
+}
 
 const getRows = (data, key) =>
   Array.isArray(data?.[key]) ? data[key] : [];
@@ -322,7 +348,10 @@ export default function PlatformActivityPage() {
     },
   };
   const currentTable = roleTable[userRole] || roleTable.student;
-  const maxLoginCount = Math.max(1, ...dailyTrend.map((item) => Number(item.login_count || 0)));
+  const uniqueLoginData = dailyTrend.map((item) => ({
+    ...item,
+    unique_users: Number(item.login_count || 0),
+  }));
 
  return (
   <main className={styles.page}>
@@ -393,13 +422,27 @@ export default function PlatformActivityPage() {
         <Kpi icon={<Clock />} label="Inactive Users" value={totals.inactive} tone="amber" active={kpiFilter === "inactive"} onClick={() => { setKpiFilter("inactive"); setActiveSection("users"); }} />
       </section>
       <section className={styles.panel}>
-        <div className={styles.panelHeading}><div><h2><Activity size={19} /> Daily Login Activity</h2><p>Successful login events by date for the selected period.</p></div></div>
-        <div className={styles.chartYAxis}>Number of Successful Logins</div>
-        <div className={styles.trendChart} style={{ gridTemplateColumns: `repeat(${Math.max(1, dailyTrend.length)}, minmax(32px, 1fr))` }}>
-          {dailyTrend.map((item) => <div className={styles.trendItem} key={item.activity_date} title={`${item.activity_date}: ${Number(item.login_count || 0)} successful logins`}><b>{Number(item.login_count || 0)}</b><span style={{ height: `${Math.max(3, (Number(item.login_count || 0) / maxLoginCount) * 100)}%` }} /><small>{String(item.activity_date).slice(5)}</small></div>)}
-          {!dailyTrend.length && <span className={styles.tableMessage}>No login trend data for this period.</span>}
-        </div>
-        <div className={styles.chartXAxis}>Date</div>
+        <div className={styles.panelHeading}><div><h2><Activity size={19} /> Daily Unique Login Users</h2><p>Number of distinct users who successfully logged in each day</p></div></div>
+        {uniqueLoginData.length ? (
+          <div className={styles.uniqueLoginChart}>
+            <ResponsiveContainer width="100%" height={285}>
+              <ComposedChart data={uniqueLoginData} margin={{ top: 12, right: 12, bottom: 8, left: 8 }}>
+                <defs>
+                  <linearGradient id="uniqueLoginArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#4f8df7" stopOpacity={0.34} />
+                    <stop offset="100%" stopColor="#4f8df7" stopOpacity={0.03} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="#2a4168" strokeDasharray="3 5" />
+                <XAxis dataKey="activity_date" tickFormatter={formatTrendDate} tick={{ fill: "#a9bddb", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "#35517b" }} minTickGap={18} />
+                <YAxis allowDecimals={false} tick={{ fill: "#a9bddb", fontSize: 11 }} tickLine={false} axisLine={false} width={34} label={{ value: "Unique users", angle: -90, position: "insideLeft", fill: "#a9bddb", fontSize: 11 }} />
+                <Tooltip content={<UniqueLoginTooltip />} cursor={{ stroke: "#6d9fe8", strokeDasharray: "4 4" }} />
+                <Area type="monotone" dataKey="unique_users" stroke="none" fill="url(#uniqueLoginArea)" connectNulls />
+                <Line type="monotone" dataKey="unique_users" stroke="#3d73d4" strokeWidth={3} dot={{ r: 4, fill: "#3d73d4", stroke: "#ffffff", strokeWidth: 2 }} activeDot={{ r: 6, fill: "#245cb8", stroke: "#ffffff", strokeWidth: 2 }} connectNulls />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        ) : <div className={styles.uniqueLoginEmpty}>No login trend data for this period.</div>}
       </section>
       </>}
       {activeSection === "users" && <section className={styles.panel}>

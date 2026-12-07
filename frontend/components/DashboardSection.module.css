@@ -133,6 +133,18 @@
   white-space: nowrap;
 }
 
+.metricStatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 7px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.metricActive { color: #86efac; }
+.metricInactive { color: #fca5a5; }
+
 .analysisStack,
 .overviewGrid {
   display: grid;
@@ -148,6 +160,12 @@
   background: rgba(19, 27, 52, 0.88);
   box-shadow: 0 9px 24px rgba(2, 6, 23, 0.16);
   animation: riseIn 450ms ease both;
+}
+
+.classComparisonPanel {
+  position: relative;
+  z-index: 30;
+  overflow: visible;
 }
 
 .fullWidth {
@@ -519,7 +537,7 @@
 
 .classSelectMenu {
   position: absolute;
-  z-index: 20;
+  z-index: 100;
   top: calc(100% + 6px);
   right: 0;
   display: grid;

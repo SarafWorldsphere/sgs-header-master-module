@@ -14,11 +14,14 @@ import StudentProfileDrawer from "@/components/StudentProfileDrawer";
 import styles from "./StudentsSection.module.css";
 
 function getErrorMessage(error) {
-  return (
-    error?.response?.data?.detail ||
-    error?.message ||
-    "Academic data could not be loaded."
-  );
+  const detail = error?.response?.data?.detail;
+  if (Array.isArray(detail)) {
+    const messages = detail.map((item) => item?.msg).filter(Boolean);
+    if (messages.length) return messages.join("; ");
+  }
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (detail && typeof detail === "object" && typeof detail.msg === "string") return detail.msg;
+  return error?.message || "Academic data could not be loaded.";
 }
 
 function getInitials(name) {
@@ -37,6 +40,12 @@ export default function StudentsSection({
   searchText = "",
   loaded = false,
   error = "",
+  onStatusChange,
+  total = 0,
+  page = 1,
+  pageSize = 20,
+  onPageChange,
+  onFiltersChange,
 }) {
   const [classMaster, setClassMaster] = useState([]);
   const [classesLoading, setClassesLoading] = useState(true);
@@ -47,15 +56,9 @@ export default function StudentsSection({
   const [selectedClass, setSelectedClass] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("all");
 
-  const activeStudents = useMemo(
-    () =>
-      students.filter(
-        (student) =>
-          String(student?.record_status || "").toLowerCase() === "active",
-      ),
-    [students],
-  );
+  const statusStudents = students;
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +95,15 @@ export default function StudentsSection({
     );
     return () => window.clearTimeout(timer);
   }, [searchValue]);
+
+  useEffect(() => {
+    onFiltersChange?.({
+      status: statusFilter,
+      search: debouncedSearch,
+      class_id: selectedClass || "",
+      section: selectedSection || "",
+    });
+  }, [debouncedSearch, onFiltersChange]);
 
   const classOptions = useMemo(() => {
     const byId = new Map();
@@ -139,44 +151,21 @@ export default function StudentsSection({
     [classMaster, selectedClass],
   );
 
-  const filteredStudents = useMemo(
-    () =>
-      activeStudents.filter((student) => {
-        const searchFields = [
-          student.full_name,
-          student.admission_no,
-          student.roll_no,
-          student.class_name,
-          student.section_name,
-          student.student_phone,
-          student.email_id,
-        ];
-        const matchesSearch =
-          !debouncedSearch ||
-          searchFields.some((value) =>
-            String(value || "").toLowerCase().includes(debouncedSearch),
-          );
-        const matchesClass =
-          !selectedClass || String(student.class_id) === selectedClass;
-        const matchesSection =
-          !selectedSection ||
-          String(student.section_name || "").trim() === selectedSection;
-
-        return matchesSearch && matchesClass && matchesSection;
-      }),
-    [activeStudents, debouncedSearch, selectedClass, selectedSection],
-  );
+  const filteredStudents = students;
 
   const hasActiveFilters =
     Boolean(searchValue.trim()) ||
     Boolean(selectedClass) ||
-    Boolean(selectedSection);
+    Boolean(selectedSection) ||
+    statusFilter !== "all";
 
   function clearFilters() {
     setSearchValue("");
     setDebouncedSearch("");
     setSelectedClass("");
     setSelectedSection("");
+    setStatusFilter("all");
+    onFiltersChange?.({ status: "all", search: "", class_id: "", section: "" });
   }
 
   function openProfile(student) {
@@ -224,13 +213,13 @@ export default function StudentsSection({
         <td>
           <button
             type="button"
-            className={styles.profileButton}
+            className={`${styles.statusButton} ${String(student.status || student.record_status).toLowerCase() === "active" ? styles.statusActive : styles.statusInactive}`}
             onClick={(event) => {
               event.stopPropagation();
-              openProfile(student);
+              onStatusChange?.(student);
             }}
           >
-            Profile <ArrowUpRight size={14} />
+            {student.status || student.record_status || "Inactive"}
           </button>
         </td>
       </tr>
@@ -272,6 +261,12 @@ export default function StudentsSection({
           <span>
             <small>Student email</small>
             {student.email_id || "—"}
+          </span>
+          <span>
+            <small>Status</small>
+            <button type="button" className={`${styles.statusButton} ${String(student.status || student.record_status).toLowerCase() === "active" ? styles.statusActive : styles.statusInactive}`} onClick={() => onStatusChange?.(student)}>
+              {student.status || student.record_status || "Inactive"}
+            </button>
           </span>
         </div>
         <button
@@ -329,8 +324,8 @@ export default function StudentsSection({
   }
 
   const emptyMessage =
-    activeStudents.length === 0
-      ? "No active students found"
+    statusStudents.length === 0
+      ? `No ${statusFilter === "all" ? "" : `${statusFilter} `}students found`
       : "No students match these filters";
 
   return (
@@ -344,9 +339,9 @@ export default function StudentsSection({
           </p>
         </div>
         <div className={styles.studentCount}>
-          <span>{filteredStudents.length}</span>
+          <span>{total}</span>
           <small>
-            {filteredStudents.length === 1 ? "student" : "students"}
+            {total === 1 ? "student" : "students"}
           </small>
         </div>
       </header>
@@ -381,6 +376,7 @@ export default function StudentsSection({
             onChange={(event) => {
               setSelectedClass(event.target.value);
               setSelectedSection("");
+              onFiltersChange?.({ status: statusFilter, search: debouncedSearch, class_id: event.target.value, section: "" });
             }}
           >
             <option value="">
@@ -400,7 +396,10 @@ export default function StudentsSection({
             id="students-section"
             value={selectedSection}
             disabled={sectionOptions.length === 0}
-            onChange={(event) => setSelectedSection(event.target.value)}
+            onChange={(event) => {
+              setSelectedSection(event.target.value);
+              onFiltersChange?.({ status: statusFilter, search: debouncedSearch, class_id: selectedClass || "", section: event.target.value });
+            }}
           >
             <option value="">All sections</option>
             {sectionOptions.map((section) => (
@@ -408,6 +407,19 @@ export default function StudentsSection({
                 {section}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div className={`${styles.filterControl} ${styles.statusFilter}`}>
+          <label htmlFor="students-status">Status</label>
+          <select id="students-status" value={statusFilter} onChange={(event) => {
+            const nextStatus = event.target.value;
+            setStatusFilter(nextStatus);
+            onFiltersChange?.({ status: nextStatus, search: debouncedSearch, class_id: selectedClass || "", section: selectedSection || "" });
+          }}>
+            <option value="all">All</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
           </select>
         </div>
 
@@ -445,8 +457,7 @@ export default function StudentsSection({
               <h2>Student directory</h2>
             </div>
             <p>
-              {filteredStudents.length} of {activeStudents.length} active
-              students
+              Showing {total === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total} students
             </p>
           </div>
         </div>
@@ -463,9 +474,7 @@ export default function StudentsSection({
                   <th>Section</th>
                   <th>Student phone</th>
                   <th>Student email</th>
-                  <th>
-                    <span className={styles.srOnly}>Profile action</span>
-                  </th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -507,6 +516,15 @@ export default function StudentsSection({
               </span>
             </div>
           )}
+        </div>
+
+        <div className={styles.pagination} aria-label="Student pagination">
+          <span>Showing {total === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}</span>
+          <div className={styles.paginationControls}>
+            <button type="button" onClick={() => onPageChange?.(page - 1)} disabled={page <= 1}>Previous</button>
+            <strong>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</strong>
+            <button type="button" onClick={() => onPageChange?.(page + 1)} disabled={page >= Math.max(1, Math.ceil(total / pageSize))}>Next</button>
+          </div>
         </div>
       </section>
 

@@ -54,16 +54,50 @@ summary AS (
         (
             SELECT COUNT(*)
             FROM sgs_student_master
-            WHERE record_status = 'Active'
-              AND full_name IS NOT NULL
+            WHERE full_name IS NOT NULL
               AND full_name != ''
         ) AS total_students,
 
         (
             SELECT COUNT(*)
+            FROM sgs_student_master
+            WHERE LOWER(BTRIM(COALESCE(record_status, ''))) = 'active'
+              AND full_name IS NOT NULL
+              AND full_name != ''
+        ) AS active_students,
+
+        (
+            SELECT COUNT(*)
+            FROM sgs_student_master
+            WHERE LOWER(BTRIM(COALESCE(record_status, ''))) <> 'active'
+              AND full_name IS NOT NULL
+              AND full_name != ''
+        ) AS inactive_students,
+
+        (
+            SELECT COUNT(*)
             FROM sgs_teacher_master
-            WHERE is_active = TRUE
+            WHERE full_name IS NOT NULL
+              AND full_name != ''
         ) AS total_teachers,
+
+        (
+            SELECT COUNT(*)
+            FROM sgs_teacher_master
+            WHERE is_active IS TRUE
+              AND LOWER(BTRIM(COALESCE(record_status, 'Active'))) = 'active'
+              AND full_name IS NOT NULL
+              AND full_name != ''
+        ) AS active_teachers,
+
+        (
+            SELECT COUNT(*)
+            FROM sgs_teacher_master
+            WHERE NOT (is_active IS TRUE
+              AND LOWER(BTRIM(COALESCE(record_status, 'Active'))) = 'active')
+              AND full_name IS NOT NULL
+              AND full_name != ''
+        ) AS inactive_teachers,
 
         (
             SELECT COUNT(DISTINCT class_id)
