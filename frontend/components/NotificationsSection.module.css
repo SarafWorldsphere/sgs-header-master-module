@@ -1,0 +1,136 @@
+.notificationsPage {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.tableViewport {
+  width: 100%;
+  min-width: 0;
+  margin-top: 16px;
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.titleColumn {
+  width: 20%;
+}
+
+.noticeColumn {
+  width: 50%;
+}
+
+.dateColumn {
+  width: 15%;
+}
+
+.classColumn {
+  width: 15%;
+}
+
+.table th,
+.table td {
+  box-sizing: border-box;
+  padding: 12px 10px;
+  border-bottom: 1px solid #414066;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.table th {
+  color: #bfdbfe;
+  background: #292747;
+  font-weight: 600;
+}
+
+.table td {
+  color: #f1f5f9;
+  line-height: 1.5;
+}
+
+.noticeCell {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.status {
+  margin: 16px 0 0;
+  padding: 14px 0;
+  color: #cbd5e1;
+}
+
+.mobileList {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .tableViewport {
+    display: none;
+  }
+
+  .mobileList {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    margin-top: 16px;
+  }
+
+  .mobileCard {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.28);
+  }
+
+  .mobileTitle {
+    min-width: 0;
+    margin: 0 0 10px;
+    color: #eef2ff;
+    font-size: 15px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .mobileDetails {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .detailRow {
+    display: grid;
+    grid-template-columns: minmax(56px, 0.3fr) minmax(0, 1fr);
+    gap: 10px;
+    min-width: 0;
+    padding: 9px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .detailRow dt {
+    color: #bfdbfe;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .detailRow dd {
+    min-width: 0;
+    margin: 0;
+    color: #f1f5f9;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
