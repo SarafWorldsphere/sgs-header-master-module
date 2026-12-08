@@ -13,6 +13,7 @@ from .routes import (
     class_teachers,
     headmaster_routes,
     platform_activity_routes,
+    user_management_routes,
     function_routes,
     tours_routes,
 )
@@ -48,6 +49,13 @@ app.include_router(
     teacher_routes.router,
     prefix="/teachers",
     tags=["Teachers"],
+    dependencies=headmaster_auth,
+)
+
+app.include_router(
+    user_management_routes.router,
+    prefix="/user-management",
+    tags=["User Management"],
     dependencies=headmaster_auth,
 )
 

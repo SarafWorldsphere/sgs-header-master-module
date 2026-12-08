@@ -3,10 +3,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import TeachersSection from "@/components/TeachersSection";
-import { getCached } from "@/services/api";
+import api, { getCached, invalidateApiCache } from "@/services/api";
 
 export default function TeachersPage() {
   const [teachers, setTeachers] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState({ teacher_type: "all", subject: "", status: "all", search: "" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -21,13 +24,13 @@ export default function TeachersPage() {
       try {
         setError("");
 
-        const res = await getCached("/teachers/");
+        const res = await getCached("/user-management/teachers", { params: { ...filters, limit: 20, offset: (page - 1) * 20 } });
 
         if (!active) return;
 
-        setTeachers(
-          Array.isArray(res.data) ? res.data : []
-        );
+        const payload = res.data || {};
+        setTeachers(Array.isArray(payload.items) ? payload.items : []);
+        setTotal(Number(payload.total) || 0);
       } catch (err) {
         if (!active) return;
 
@@ -56,6 +59,23 @@ export default function TeachersPage() {
     return () => {
       active = false;
     };
+  }, [filters, page]);
+
+  const updateTeacherStatus = async (teacher) => {
+    const nextStatus = String(teacher.status || "inactive").toLowerCase() === "active"
+      ? "Inactive"
+      : "Active";
+    await api.patch(`/user-management/teachers/${teacher.teacher_id}/status`, { status: nextStatus });
+    invalidateApiCache("/user-management/teachers");
+    const response = await getCached("/user-management/teachers", { params: { ...filters, limit: 20, offset: (page - 1) * 20 } }, { force: true });
+    const payload = response.data || {};
+    setTeachers(Array.isArray(payload.items) ? payload.items : []);
+    setTotal(Number(payload.total) || 0);
+  };
+
+  const handleFiltersChange = useCallback((nextFilters) => {
+    setFilters(nextFilters);
+    setPage(1);
   }, []);
 
   // ==========================================
@@ -63,20 +83,11 @@ export default function TeachersPage() {
   // ==========================================
 
   const fetchTeachers = useCallback(
-    async (teacherType, subject = "") => {
-      const params = {
-        teacher_type: teacherType,
-      };
-
-      if (subject) {
-        params.subject = subject;
-      }
-
-      const res = await getCached("/teachers/", {
-        params,
+    async () => {
+      const res = await getCached("/user-management/teachers", {
+        params: { ...filters, limit: 20, offset: (page - 1) * 20 },
       });
-
-      return Array.isArray(res.data) ? res.data : [];
+      return res.data || { items: [], total: 0 };
     },
     []
   );
@@ -108,12 +119,18 @@ export default function TeachersPage() {
   return (
     <TeachersSection
       teachers={teachers}
+      total={total}
+      page={page}
+      pageSize={20}
+      onPageChange={setPage}
+      onFiltersChange={handleFiltersChange}
       loaded={!loading}
       loading={loading}
       error={error}
       fetchTeachers={fetchTeachers}
       fetchSubjects={fetchSubjects}
       fetchTeacherFilters={fetchTeacherFilters}
+      onStatusChange={updateTeacherStatus}
     />
   );
 }

@@ -333,6 +333,11 @@
 .trendItem b { min-height: 14px; color: #eaf2ff; font-size: 11px; }
 .trendItem span { width: 18px; min-height: 4px; border-radius: 4px 4px 0 0; background: #60a5fa; }
 .trendItem small { color: #a9bddb; font-size: 10px; }
+.uniqueLoginChart { width: 100%; min-width: 0; height: 285px; padding: 8px 4px 0; border: 1px solid #263b5c; border-radius: 10px; background: #0b172c; box-sizing: border-box; }
+.uniqueLoginTooltip { display: grid; gap: 4px; min-width: 145px; padding: 10px 12px; border: 1px solid #d7e2f1; border-radius: 9px; background: #102344; box-shadow: 0 8px 20px rgba(20, 44, 85, .16); color: #fff; font-size: 11px; }
+.uniqueLoginTooltip strong { color: #dbe9ff; font-size: 12px; }
+.uniqueLoginTooltip span { color: #fff; }
+.uniqueLoginEmpty { display: grid; place-items: center; min-height: 285px; border: 1px solid #263b5c; border-radius: 10px; background: #0b172c; color: #a9bddb; font-size: 12px; }
 @media (max-width: 1100px) {
   .page { padding: 23px; }
   .kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
