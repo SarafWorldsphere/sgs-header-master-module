@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 import LogoutModal from "@/components/LogoutModal";
-import { useSchool } from "@saraswati/tenant-kit";
+import { useSchool, schoolLogo } from "@saraswati/tenant-kit";
 
 export default function Sidebar({ isOpen, onClose }) {
   const router = useRouter();
@@ -76,7 +76,7 @@ export default function Sidebar({ isOpen, onClose }) {
           <div className="brand-box">
             <div className="flex flex-row items-center px-5 py-6">
               <img
-                src={school.logoUrl}
+                src={schoolLogo(school.tenantId)}
                 alt={`${school.shortName || school.schoolName} Logo`}
                 className="w-16 h-16 rounded-full object-contain school-logo"
                 onError={(e) => {
