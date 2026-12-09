@@ -34,7 +34,6 @@ def get_authenticated_headmaster_info(db: Session, current_user: dict):
             JOIN public.sgs_role_response r
                 ON r.role_id = u.role_id
             WHERE u.user_id = :user_id
-              AND u.role_id = 8
               AND LOWER(BTRIM(r.role_name)) = 'headmaster'
               AND u.is_active IS TRUE
               AND LOWER(BTRIM(u.record_status)) = 'active'
@@ -68,7 +67,6 @@ def get_headmaster(
         FROM sgs_users_masters u
         JOIN sgs_role_response r ON r.role_id = u.role_id
         WHERE u.user_id = :user_id
-          AND u.role_id = 8
           AND LOWER(BTRIM(r.role_name)) = 'headmaster'
           AND u.is_active IS TRUE
           AND LOWER(BTRIM(u.record_status)) = 'active'

@@ -142,7 +142,12 @@ export default function StudentsSection({
               (item) =>
                 !selectedClass || String(item.class_id) === selectedClass,
             )
-            .map((item) => String(item.section_name || "").trim())
+            .flatMap((item) =>
+              String(item.section_name || "")
+                .split(",")
+                .map((section) => section.trim())
+                .filter(Boolean)
+            )
             .filter(Boolean),
         ),
       ].sort((a, b) =>

@@ -192,7 +192,7 @@ def get_progress(db: Session = Depends(get_db)):
 def get_student_assessment_report(
     student_id: int,
     month: int | None = Query(default=None, ge=1, le=12),
-    year: int | None = Query(default=None, ge=2000, le=2100),
+    academic_year: str | None = Query(default=None, max_length=20),
     subject: str | None = None,
     exam_id: int | None = Query(default=None, gt=0),
     assessment_id: int | None = Query(default=None, gt=0),
@@ -205,10 +205,15 @@ def get_student_assessment_report(
     # 1. Verify active student and get class_id
     student = db.execute(
         text("""
-            SELECT student_id, class_id
-            FROM public.sgs_student_master
-            WHERE student_id = :student_id
-              AND record_status = 'Active'
+            SELECT
+                s.student_id,
+                s.class_id,
+                c.academic_year
+            FROM public.sgs_student_master s
+            LEFT JOIN public.sgs_class_master c
+                ON c.class_id = s.class_id
+            WHERE s.student_id = :student_id
+                AND s.record_status = 'Active'
         """),
         {"student_id": student_id},
     ).mappings().first()
@@ -279,9 +284,12 @@ AND (
 
 -- Year filter
 AND (
-    CAST(:year AS INTEGER) IS NULL
-    OR EXTRACT(YEAR FROM a.assessment_date)
-       = CAST(:year AS INTEGER)
+    CAST(:academic_year AS TEXT) IS NULL
+    OR TRIM((
+        SELECT cm.academic_year
+        FROM public.sgs_class_master cm
+        WHERE cm.class_id = a.class_id
+    )) = TRIM(CAST(:academic_year AS TEXT))
 )
 
 -- Subject filter
@@ -334,7 +342,7 @@ AND (
             "student_id": student_id,
             "student_class_id": student["class_id"],
             "month": month,
-            "year": year,
+            "academic_year": academic_year,
             "subject": subject,
             "exam_id": exam_id,
             "assessment_id": assessment_id,
@@ -398,7 +406,7 @@ AND (
         "report_type": report_type,
         "filters": {
             "month": month,
-            "year": year,
+            "academic_year": academic_year,
             "subject": subject,
             "exam_id": exam_id,
             "assessment_id": assessment_id,
@@ -456,7 +464,7 @@ def get_consolidated_report(
         pattern="^(SUMMARY|FAILED|ABSENT)$"
     ),
     month: int | None = Query(default=None, ge=1, le=12),
-    year: int | None = Query(default=None, ge=2000, le=2100),
+    academic_year: str | None = Query(default=None, max_length=20),
     class_id: int | None = Query(default=None, gt=0),
     section: str | None = None,
     subject: str | None = None,
@@ -542,9 +550,8 @@ AND (
 )
 
 AND (
-    CAST(:year AS INTEGER) IS NULL
-    OR EXTRACT(YEAR FROM a.assessment_date)
-       = CAST(:year AS INTEGER)
+    CAST(:academic_year AS TEXT) IS NULL
+    OR TRIM(c.academic_year) = TRIM(CAST(:academic_year AS TEXT))
 )
 
 AND (
@@ -590,7 +597,7 @@ AND (
 
     params = {
         "month": month,
-        "year": year,
+        "academic_year": academic_year,
         "class_id": class_id,
         "section": section,
         "subject": subject,
@@ -809,7 +816,7 @@ AND (
             "report_type": "MATRIX",
             "filters": {
                 "month": month,
-                "year": year,
+                "academic_year": academic_year,
                 "class_id": class_id,
                 "section": section,
                 "assessment_type": assessment_type,
@@ -849,7 +856,7 @@ AND (
             "report_type": report_type,
             "filters": {
                 "month": month,
-                "year": year,
+                "academic_year": academic_year,
                 "class_id": class_id,
                 "section": section,
                 "subject": subject,
@@ -964,7 +971,7 @@ AND (
         "report_type": "SUMMARY",
         "filters": {
             "month": month,
-            "year": year,
+            "academic_year": academic_year,
             "class_id": class_id,
             "section": section,
             "subject": subject,

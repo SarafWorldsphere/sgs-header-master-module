@@ -14,7 +14,6 @@ from app.security import create_access_token
 
 router = APIRouter()
 
-HEADMASTER_ROLE_ID = 8
 
 
 class SsoTokenRequest(BaseModel):
@@ -91,48 +90,63 @@ def generate_headmaster_sso_token(
         FROM public.sgs_users_masters u
         JOIN public.sgs_role_response r
             ON r.role_id = u.role_id
-        WHERE u.role_id = :role_id
-          AND LOWER(BTRIM(r.role_name)) = 'headmaster'
+        WHERE LOWER(BTRIM(r.role_name)) = 'headmaster'
           AND u.is_active IS TRUE
           AND LOWER(BTRIM(u.record_status)) = 'active'
     """
 
-    params = {"role_id": HEADMASTER_ROLE_ID}
+    
+    params = {}
+    match_conditions = []
 
     if email:
-        query = text(
-            base_query
-            + " AND LOWER(BTRIM(u.email_id)) = :email LIMIT 1"
+        match_conditions.append(
+            "LOWER(BTRIM(u.email_id)) = :email"
         )
         params["email"] = email
 
-    else:
+    if phone:
         phone_values = normalize_phone_values(phone)
 
-        if not phone_values:
+        if phone_values:
+            match_conditions.append(
+                """
+                REGEXP_REPLACE(
+                    COALESCE(u.mobile_no, ''),
+                    '[^0-9+]',
+                    '',
+                    'g'
+                ) IN :phone_values
+                """
+            )
+            params["phone_values"] = phone_values
+
+        elif not email:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid phone number",
             )
 
-        query = text(
-            base_query
-            + """
-            AND REGEXP_REPLACE(
-                COALESCE(u.mobile_no, ''),
-                '[^0-9+]',
-                '',
-                'g'
-            ) IN :phone_values
-            LIMIT 1
-            """
-        ).bindparams(
+    if not match_conditions:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Valid email or phone number is required",
+        )
+
+    query = text(
+        base_query
+        + " AND (" + " OR ".join(match_conditions) + ")"
+        + " LIMIT 1"
+    )
+
+    if phone and params.get("phone_values"):
+        query = query.bindparams(
             bindparam("phone_values", expanding=True)
         )
 
-        params["phone_values"] = phone_values
-
     user = db.execute(query, params).mappings().first()
+
+
 
     if not user:
         raise HTTPException(
