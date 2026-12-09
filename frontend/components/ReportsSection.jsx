@@ -57,8 +57,8 @@ export default function ReportsSection() {
   const [consolidatedMonth, setConsolidatedMonth] =
     useState("");
 
-  const [consolidatedYear, setConsolidatedYear] =
-    useState(String(new Date().getFullYear()));
+  const [consolidatedAcademicYear, setConsolidatedAcademicYear] =
+    useState("");
 
   const [consolidatedAssessmentType, setConsolidatedAssessmentType] =
     useState("ALL");
@@ -99,7 +99,7 @@ export default function ReportsSection() {
 
   const [selectedAssessmentOption, setSelectedAssessmentOption] = useState("");
   const [month, setMonth] = useState("");
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [academicYear, setAcademicYear] = useState("");
   const [subject, setSubject] = useState("");
 
   const [report, setReport] = useState(null);
@@ -232,13 +232,27 @@ export default function ReportsSection() {
     () => [
       ...new Set(
         classes
-          .filter((item) => String(item.class_id) === selectedClass)
+          .filter(
+            (item) =>
+              String(item.class_id) === selectedClass &&
+              (!academicYear || item.academic_year === academicYear)
+          )
           .map((item) => String(item.section_name || "").trim())
           .filter(Boolean)
       ),
     ],
-    [classes, selectedClass]
+    [classes, selectedClass, academicYear]
   );
+
+  const academicYearOptions = useMemo(() => {
+    return [
+      ...new Set(
+        classes
+          .map((item) => item.academic_year)
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => b.localeCompare(a));
+  }, [classes]);
 
   // Load students for the selected class and section
   useEffect(() => {
@@ -442,7 +456,7 @@ export default function ReportsSection() {
           params: {
             report_type: selectedReportType,
             month: month || undefined,
-            year: year || undefined,
+            academic_year: academicYear || undefined,
             subject: subject || undefined,
             ...selectedParams,
           },
@@ -465,7 +479,7 @@ export default function ReportsSection() {
     setError("");
     setSelectedAssessmentOption("");
     setMonth("");
-    setYear(String(new Date().getFullYear()));
+    setAcademicYear("");
     setSubject("");
   }
 
@@ -490,7 +504,7 @@ export default function ReportsSection() {
               : "SCHOOL",
         report_type: "SUMMARY",
         month: consolidatedMonth || undefined,
-        year: consolidatedYear || undefined,
+        academic_year: consolidatedAcademicYear || undefined,
         class_id: consolidatedClass || undefined,
         section: consolidatedView === "section"
           ? consolidatedSection || undefined
@@ -643,7 +657,7 @@ export default function ReportsSection() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `consolidated-report-${consolidatedView}-${consolidatedYear || "all"}.xls`;
+    link.download = `consolidated-report-${consolidatedView}-${consolidatedAcademicYear || "all"}.xls`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -692,7 +706,7 @@ export default function ReportsSection() {
           <h1>Consolidated Academic Report</h1>
           <p>
             View: ${escapeHtml(consolidatedView)} |
-            Year: ${escapeHtml(consolidatedYear || "All")} |
+            Academic Year: ${escapeHtml(consolidatedAcademicYear || "All")} |
             Assessment: ${escapeHtml(consolidatedAssessmentType)}
           </p>
           <table>
@@ -918,12 +932,18 @@ export default function ReportsSection() {
                 </label>
 
                 <label className="student-filter">
-                  Year
-                  <input
-                    type="number"
-                    value={year}
-                    onChange={(e) => setYear(e.target.value)}
-                  />
+                  Academic Year
+                  <select
+                    value={academicYear}
+                    onChange={(e) => setAcademicYear(e.target.value)}
+                  >
+                    <option value="">All Academic Years</option>
+                    {academicYearOptions.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
                 </label>
 
                 <label className="student-filter">
@@ -1218,7 +1238,9 @@ export default function ReportsSection() {
                         classes
                           .filter(
                             (item) =>
-                              String(item.class_id) === consolidatedClass
+                              String(item.class_id) === consolidatedClass &&
+                              (!consolidatedAcademicYear ||
+                                item.academic_year === consolidatedAcademicYear)
                           )
                           .map((item) =>
                             String(item.section_name || "").trim()
@@ -1286,18 +1308,22 @@ export default function ReportsSection() {
               </label>
 
               <label className="student-filter">
-                Year
-                <input
-                  type="number"
-                  min="2000"
-                  max="2100"
-                  value={consolidatedYear}
+                Academic Year
+                <select
+                  value={consolidatedAcademicYear}
                   onChange={(e) => {
-                    setConsolidatedYear(e.target.value);
+                    setConsolidatedAcademicYear(e.target.value);
                     setConsolidatedData([]);
                     setConsolidatedGenerated(false);
                   }}
-                />
+                >
+                  <option value="">All Academic Years</option>
+                  {academicYearOptions.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <label className="student-filter">
@@ -1350,7 +1376,7 @@ export default function ReportsSection() {
                   setConsolidatedSection("");
                   setConsolidatedSubject("");
                   setConsolidatedMonth("");
-                  setConsolidatedYear(String(new Date().getFullYear()));
+                  setConsolidatedAcademicYear("");
                   setConsolidatedAssessmentType("ALL");
                   setConsolidatedAssessmentId("");
                   setConsolidatedData([]);
