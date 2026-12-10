@@ -81,3 +81,30 @@
   .header { align-items: flex-start; flex-direction: column; }
   .toolbar { grid-template-columns: minmax(0, 1fr); }
 }
+
+    
+/* Mobile card layout */
+.mobileCards { display: none; }
+.userCard {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid rgba(183,192,230,.12);
+  border-radius: 14px;
+  background: rgba(255,255,255,.025);
+}
+.userCardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.userCardHeader > div { min-width: 0; display: grid; gap: 5px; }
+.userCardHeader strong { color: #f3f5ff; font-size: 14px; overflow-wrap: anywhere; }
+.userCardHeader small, .userCardDetails small { color: #9da8c8; font-size: 11px; }
+.userCardDetails { display: grid; gap: 12px; margin-top: 15px; }
+.userCardDetails > div { min-width: 0; display: grid; gap: 5px; }
+.userCardDetails span { color: #e2e8f0; font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .tableWrap { display: none; }
+  .mobileCards { display: grid; gap: 10px; padding: 0 12px 12px; }
+}

@@ -493,6 +493,55 @@ export default function TeachersSection({
           </tbody>
           </table>
         </div>
+        <div className="teachers-mobile-cards">
+          {loading || filterLoading ? (
+            <p className="teacher-mobile-empty">Loading teachers...</p>
+          ) : error && teacherType === "all" ? (
+            <p className="teacher-mobile-empty">Unable to load teachers.</p>
+          ) : displayedTeachers.length === 0 ? (
+            <p className="teacher-mobile-empty">No teachers found</p>
+          ) : displayedTeachers.map((teacher) => {
+            const assignments = getGroupedAssignments(teacher);
+            return (
+              <article className="teacher-mobile-card" key={teacher.teacher_id}>
+                <div className="teacher-mobile-card-header">
+                  <div>
+                    <h3>{teacher.full_name || "-"}</h3>
+                    <span>ID: {teacher.teacher_id ?? "-"}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`teacher-status-button ${String(teacher.status).toLowerCase() === "active" ? "active" : "inactive"}`}
+                    onClick={() => onStatusChange?.(teacher)}
+                  >
+                    {teacher.status || "Inactive"}
+                  </button>
+                </div>
+                <div className="teacher-mobile-details">
+                  <div>
+                    <small>Role</small>
+                    <span>{teacher.role || "-"}</span>
+                  </div>
+                  <div>
+                    <small>Phone Number</small>
+                    <span>{teacher.phone || "-"}</span>
+                  </div>
+                  <div>
+                    <small>Assigned Classes &amp; Subjects</small>
+                    {assignments.length ? assignments.map((item, index) => (
+                      <p key={`${teacher.teacher_id}-${index}`}>
+                        <strong>{item.className}</strong>
+                        {item.section && ` - Section ${item.section}`}
+                        {item.subjects.length > 0 && ` : ${item.subjects.join(", ")}`}
+                        {item.isClassTeacher && " (Class Teacher)"}
+                      </p>
+                    )) : <span>No assignments</span>}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       <div className="teachers-pagination" aria-label="Teacher pagination">
         <span>Showing {total === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}</span>
         <div className="teachers-pagination-controls">

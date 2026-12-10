@@ -589,7 +589,7 @@ function DataTable({ headers, rows, loading, empty }) {
           {loading ? (
             <tr><td colSpan={headers.length} className={styles.tableMessage}>Loading data...</td></tr>
           ) : rows.length ? rows.map((row, index) => (
-            <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>
+            <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} data-label={headers[cellIndex]}>{cell}</td>)}</tr>
           )) : (
             <tr><td colSpan={headers.length} className={styles.tableMessage}>{empty}</td></tr>
           )}

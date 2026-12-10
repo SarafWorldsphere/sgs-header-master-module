@@ -1160,3 +1160,98 @@
   background: #1b2d4c !important;
   border-color: #60a5fa !important;
 }
+
+
+/* Platform Activity mobile card tables */
+@media (max-width: 650px) {
+  .tableScroll {
+    overflow-x: hidden;
+    border: 0;
+    background: transparent !important;
+  }
+
+  .table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .table tbody tr {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid #2a4168;
+    border-radius: 10px;
+    background: #13223c;
+    box-sizing: border-box;
+  }
+
+  .table tbody td {
+    display: grid;
+    grid-template-columns: minmax(95px, 34%) minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 0;
+    border-top: 1px solid #223654;
+    background: transparent !important;
+    color: #dce7f8 !important;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+  }
+
+  .table tbody td:first-child {
+    border-top: 0;
+  }
+
+  .table tbody td::before {
+    content: attr(data-label);
+    color: #93afd5;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  .table tbody td.tableMessage {
+    display: block;
+    text-align: center;
+    padding: 18px 8px !important;
+  }
+
+  .pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+  }
+
+  .pagination span {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  .drawer {
+    width: 100%;
+    max-width: 100%;
+    padding: 16px 12px;
+    box-sizing: border-box;
+  }
+}
