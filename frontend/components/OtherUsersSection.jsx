@@ -125,6 +125,7 @@ export default function OtherUsersSection() {
         </div>
         {error && <p className={styles.error} role="alert">{error}</p>}
         {error ? null : loading ? <p className={styles.message}>Loading users...</p> : users.length === 0 ? <p className={styles.message}>No users match the current search and status.</p> : (
+          <>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
@@ -154,6 +155,36 @@ export default function OtherUsersSection() {
               </tbody>
             </table>
           </div>
+          <div className={styles.mobileCards}>
+            {users.map((user) => (
+              <article className={styles.userCard} key={user.user_id}>
+                <div className={styles.userCardHeader}>
+                  <div>
+                    <strong>{user.full_name || "Unnamed user"}</strong>
+                    <small>ID: {user.user_id}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className={`${styles.status} ${String(user.status).toLowerCase() === "active" ? styles.active : styles.inactive}`}
+                    onClick={() => toggleStatus(user)}
+                  >
+                    {user.status || "Inactive"}
+                  </button>
+                </div>
+                <div className={styles.userCardDetails}>
+                  <div>
+                    <small>Email</small>
+                    <span>{user.email_id || "-"}</span>
+                  </div>
+                  <div>
+                    <small>Phone Number</small>
+                    <span>{user.mobile_number || "-"}</span>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+          </>
         )}
         {!error && !loading && (
           <div className={styles.pagination} aria-label="Other users pagination">

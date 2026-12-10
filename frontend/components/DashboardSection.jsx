@@ -260,8 +260,30 @@ export default function DashboardSection({
     .filter((item) => item.name && item.value !== null);
   const hasPieData = validPieData.some((item) => item.value > 0);
 
-  const classSections = options.sections.filter((row) => String(row.class_id) === String(subjectClassId));
-  const supportSections = options.sections.filter((row) => String(row.class_id) === String(supportClassId));
+  const classSections = options.sections
+    .filter((row) => String(row.class_id) === String(subjectClassId))
+    .flatMap((row) =>
+      String(row.section_name || "")
+        .split(",")
+        .map((section) => ({
+          ...row,
+          section_name: section.trim(),
+        }))
+    )
+    .filter((row) => row.section_name);
+
+  const supportSections = options.sections
+    .filter((row) => String(row.class_id) === String(supportClassId))
+    .flatMap((row) =>
+      String(row.section_name || "")
+        .split(",")
+        .map((section) => ({
+          ...row,
+          section_name: section.trim(),
+        }))
+    )
+    .filter((row) => row.section_name);
+  
   const supportSubjects = options.subjects.filter((row) => !supportClassId || String(row.class_id) === String(supportClassId));
   function fetchSupport(page = 1) {
     setSupportLoading(true);

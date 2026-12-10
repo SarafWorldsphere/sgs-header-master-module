@@ -2048,9 +2048,10 @@ button.progress-class-card.active-progress-class-card .progress-class-count {
 .reports-page .report-filters.student-selection-filters {
   display: grid !important;
   grid-template-columns:
-    minmax(0, 1fr)
-    minmax(0, 1fr)
-    minmax(260px, 1.5fr) !important;
+    minmax(110px, 0.65fr)
+    minmax(110px, 0.65fr)
+    minmax(150px, 0.9fr)
+    minmax(260px, 2.2fr) !important;
   align-items: end;
   gap: 16px;
   width: 100%;
@@ -2063,6 +2064,18 @@ button.progress-class-card.active-progress-class-card .progress-class-count {
   min-width: 0;
   margin: 0;
   box-sizing: border-box;
+}
+
+.reports-page .student-selection-filters > .student-filter select {
+  width: 100%;
+  min-width: 0;
+  padding-left: 10px;
+  padding-right: 26px;
+  font-size: 13px;
+}
+
+.reports-page .student-selection-filters > .report-search {
+  min-width: 0;
 }
 
 /* Search bar */
@@ -3118,4 +3131,94 @@ button.progress-class-card.active-progress-class-card .progress-class-count {
   .teachers-page .teachers-pagination-controls {
     justify-content: space-between;
   }
+}
+
+    
+/* Teachers mobile card layout */
+.teachers-mobile-cards { display: none; }
+@media (max-width: 700px) {
+  .teachers-page .table-scroll-wrapper { display: none; }
+  .teachers-page .teachers-mobile-cards {
+    display: grid;
+    gap: 10px;
+    padding: 0 12px 12px;
+  }
+  .teachers-page .teacher-mobile-card {
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid rgba(183,192,230,.12);
+    border-radius: 14px;
+    background: rgba(255,255,255,.025);
+  }
+  .teachers-page .teacher-mobile-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .teachers-page .teacher-mobile-card-header > div { min-width: 0; }
+  .teachers-page .teacher-mobile-card-header h3 {
+    margin: 0;
+    color: #f3f5ff;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .teachers-page .teacher-mobile-card-header span {
+    display: block;
+    margin-top: 5px;
+    color: #9da8c8;
+    font-size: 11px;
+  }
+  .teachers-page .teacher-mobile-details {
+    display: grid;
+    gap: 12px;
+    margin-top: 15px;
+  }
+  .teachers-page .teacher-mobile-details > div {
+    min-width: 0;
+    display: grid;
+    gap: 5px;
+  }
+  .teachers-page .teacher-mobile-details small {
+    color: #9da8c8;
+    font-size: 11px;
+  }
+  .teachers-page .teacher-mobile-details span,
+  .teachers-page .teacher-mobile-details p {
+    color: #e2e8f0;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .teachers-page .teacher-mobile-details p { margin: 0 0 5px; }
+  .teachers-page .teacher-mobile-empty {
+    padding: 15px;
+    color: #aeb8d4;
+    text-align: center;
+  }
+}
+
+
+.report-student-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px 8px;
+  color: #93c5fd;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.report-student-header span:first-child {
+  flex: 0 0 90px;
+}
+
+.report-student-header span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.report-student-header span:last-child {
+  flex-shrink: 0;
+  width: 18px;
 }

@@ -237,7 +237,11 @@ export default function ReportsSection() {
               String(item.class_id) === selectedClass &&
               (!academicYear || item.academic_year === academicYear)
           )
-          .map((item) => String(item.section_name || "").trim())
+          .flatMap((item) =>
+            String(item.section_name || "")
+              .split(",")
+              .map((section) => section.trim())
+          )
           .filter(Boolean)
       ),
     ],
@@ -276,6 +280,7 @@ export default function ReportsSection() {
           params: {
             class_name: classItem?.class_name,
             section: selectedSection,
+            academic_year: academicYear || undefined,
           },
         });
 
@@ -300,7 +305,7 @@ export default function ReportsSection() {
     return () => {
       cancelled = true;
     };
-  }, [selectedClass, selectedSection, classOptions]);
+  }, [selectedClass, selectedSection, classOptions, academicYear]);
 
   const filteredStudents = useMemo(() => {
     const query = searchText.trim().toLowerCase();
@@ -479,7 +484,6 @@ export default function ReportsSection() {
     setError("");
     setSelectedAssessmentOption("");
     setMonth("");
-    setAcademicYear("");
     setSubject("");
   }
 
@@ -818,6 +822,27 @@ export default function ReportsSection() {
                   </select>
                 </label>
 
+                <label className="student-filter">
+                  Academic Year
+                  <select
+                    value={academicYear}
+                    onChange={(e) => {
+                      setAcademicYear(e.target.value);
+                      setSelectedSection("");
+                      setStudents([]);
+                      setSearchText("");
+                      setError("");
+                    }}
+                  >
+                    <option value="">All Academic Years</option>
+                    {academicYearOptions.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
                 <div className="report-search">
                   <Search size={18} />
                   <input
@@ -834,6 +859,11 @@ export default function ReportsSection() {
 
               {selectedClass && selectedSection && !loading && (
                 <div className="report-student-list">
+                  <div className="report-student-header">
+                    <span>Roll No</span>
+                    <span>Student Name</span>
+                    <span aria-hidden="true"></span>
+                  </div>
                   {filteredStudents.map((student) => (
                     <button
                       type="button"
@@ -1242,8 +1272,10 @@ export default function ReportsSection() {
                               (!consolidatedAcademicYear ||
                                 item.academic_year === consolidatedAcademicYear)
                           )
-                          .map((item) =>
-                            String(item.section_name || "").trim()
+                          .flatMap((item) =>
+                            String(item.section_name || "")
+                              .split(",")
+                              .map((section) => section.trim())
                           )
                           .filter(Boolean)
                       ),
@@ -1313,6 +1345,7 @@ export default function ReportsSection() {
                   value={consolidatedAcademicYear}
                   onChange={(e) => {
                     setConsolidatedAcademicYear(e.target.value);
+                    setConsolidatedSection("");
                     setConsolidatedData([]);
                     setConsolidatedGenerated(false);
                   }}
