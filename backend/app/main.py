@@ -16,6 +16,7 @@ from .routes import (
     teacher_performance_routes,
     student_results_routes,
     other_users_routes,
+    platform_activity_routes,
 )
 
 app = FastAPI(title="School Management API")
@@ -35,6 +36,7 @@ app.include_router(teacher_routes.router, prefix="/teachers", tags=["Teachers"])
 app.include_router(dashboard_routes.router, prefix="/dashboard", tags=["Dashboard"])
 app.include_router(class_teachers.router, prefix="/class-teachers", tags=["Class Teachers"])
 app.include_router(headmaster_routes.router, prefix="/headmaster", tags=["Headmaster"])
+app.include_router(platform_activity_routes.router, prefix="/headmaster", tags=["Platform Activity"])
 app.include_router(notification_routes.router, prefix="/notifications", tags=["Notifications"])
 app.include_router(function_routes.router, prefix="/functions", tags=["Functions"])
 app.include_router(tours_routes.router, prefix="/tours", tags=["Tours"])

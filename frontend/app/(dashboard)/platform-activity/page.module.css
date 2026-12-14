@@ -1,4 +1,4 @@
-﻿.page {
+.page {
   --navy: #142c55;
   --navy-dark: #102344;
   --blue: #3567c8;
@@ -1058,4 +1058,77 @@
   color: #ffffff !important;
   background: #1b2d4c !important;
   border-color: #60a5fa !important;
+}
+
+ /* Platform Activity UI refinements */
+.userNameCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  color: inherit;
+  font-weight: 600;
+}
+.userNameCell span {
+  color: #e7efff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.userNameCell small {
+  color: #91a7c8;
+  font-size: 11px;
+  font-weight: 400;
+}
+.dailyChart {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+  padding: 12px 4px;
+}
+.dailyBarItem {
+  display: grid;
+  grid-template-columns: 70px minmax(80px, 1fr) 35px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.dailyBarTrack {
+  display: block;
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #202f4b;
+}
+.dailyBar {
+  display: block;
+  height: 100% !important;
+  min-width: 3px;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #3985ff, #55c2ff);
+}
+.dailyBarValue {
+  grid-column: 3;
+  grid-row: 1;
+  color: #e7efff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+.dailyBarItem > span {
+  grid-column: 1;
+  grid-row: 1;
+  color: #a9bddb;
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .dailyBarItem {
+    grid-template-columns: 58px minmax(50px, 1fr) 28px;
+    gap: 8px;
+  }
 }
