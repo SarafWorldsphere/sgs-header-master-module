@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { Bell, Menu } from "lucide-react";
+import { Bell, Menu, Shield } from "lucide-react";
 import styles from "./Topbar.module.css";
 
 export default function Topbar({
@@ -22,15 +22,19 @@ export default function Topbar({
         <Menu size={21} />
       </button>
 
-      <div className={styles.profile}>
-        <div className={styles.profileContent}>
-          <h1>Welcome, {headmaster?.name || "Headmaster"}</h1>
+      <div className={styles.headerBrand}>
+        <div className={styles.headerShield}>
+          <Shield size={28} />
+        </div>
+
+        <div className={styles.headerText}>
+          <span className={styles.headerEyebrow}>HEADMASTER DASHBOARD</span>
+          <h1>Welcome, {headmaster?.name || "Headmaster"}!</h1>
+          <p>School-wide performance, teacher metrics, and MIS insights — powered by SWAIS AI.</p>
         </div>
       </div>
 
       <div className={styles.actions}>
-       
-
         <button
           className={styles.notifications}
           type="button"
@@ -41,7 +45,7 @@ export default function Topbar({
               : "Notifications"
           }
         >
-          <Bell size={18} />
+          <Bell size={21} />
           {notificationCount > 0 && (
             <span className={styles.badge}>
               {notificationCount > 99 ? "99+" : notificationCount}

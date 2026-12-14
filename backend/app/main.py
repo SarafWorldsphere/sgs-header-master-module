@@ -14,6 +14,8 @@ from .routes import (
     school_routes,
     sso_routes,
     teacher_performance_routes,
+    student_results_routes,
+    other_users_routes,
 )
 
 app = FastAPI(title="School Management API")
@@ -41,6 +43,16 @@ app.include_router(
     teacher_performance_routes.router,
     prefix="/headmaster",
     tags=["Teacher Performance"],
+)
+app.include_router(
+    student_results_routes.router,
+    prefix="/headmaster",
+    tags=["Student Results"],
+)
+app.include_router(
+    other_users_routes.router,
+    prefix="/headmaster",
+    tags=["Other Users"],
 )
 # No prefix: the login app is given this service's full URL in
 # SGS_HEADMASTER_SSO_URL, and the other roles' endpoints sit at the root of

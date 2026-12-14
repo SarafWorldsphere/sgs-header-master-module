@@ -17,12 +17,19 @@ def dashboard_core(db: Session = Depends(get_db)):
     summary = db.execute(text("""
         SELECT
             (SELECT COUNT(*) FROM public.student_master s
-             WHERE s.tenant_id = :tenant_id
-               AND s.is_active = TRUE
-               AND s.record_status = 'Active') AS total_students,
+             WHERE s.tenant_id = :tenant_id) AS total_students,
+            (SELECT COUNT(*) FROM public.student_master s
+             WHERE s.tenant_id = :tenant_id AND s.is_active IS TRUE
+               AND LOWER(BTRIM(COALESCE(s.record_status, 'Active'))) = 'active') AS active_students,
+            (SELECT COUNT(*) FROM public.student_master s
+             WHERE s.tenant_id = :tenant_id AND NOT (s.is_active IS TRUE
+               AND LOWER(BTRIM(COALESCE(s.record_status, 'Active'))) = 'active')) AS inactive_students,
             (SELECT COUNT(*) FROM public.teacher_master t
-             WHERE t.tenant_id = :tenant_id
-               AND t.is_active = TRUE) AS total_teachers,
+             WHERE t.tenant_id = :tenant_id) AS total_teachers,
+            (SELECT COUNT(*) FROM public.teacher_master t
+             WHERE t.tenant_id = :tenant_id AND t.is_active IS TRUE) AS active_teachers,
+            (SELECT COUNT(*) FROM public.teacher_master t
+             WHERE t.tenant_id = :tenant_id AND t.is_active IS NOT TRUE) AS inactive_teachers,
             (SELECT COUNT(DISTINCT c.class_id) FROM public.class_master c
              WHERE c.tenant_id = :tenant_id
                AND c.record_status = 'Active'

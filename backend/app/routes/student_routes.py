@@ -159,6 +159,7 @@ def get_available_exams(db: Session = Depends(get_db)):
 def get_students(
     class_name: str | None = None,
     section: str | None = None,
+    status: str = Query(default="all", pattern="^(all|active|inactive)$"),
     db: Session = Depends(get_db)
 ):
     query = """
@@ -214,8 +215,13 @@ def get_students(
             LIMIT 1
         ) parent ON TRUE
         WHERE s.tenant_id = :tenant_id
-          AND s.record_status = 'Active'
-          AND s.is_active = TRUE
+          AND (
+              :status = 'all'
+              OR (:status = 'active' AND s.is_active IS TRUE
+                  AND LOWER(BTRIM(COALESCE(s.record_status, 'Active'))) = 'active')
+              OR (:status = 'inactive' AND NOT (s.is_active IS TRUE
+                  AND LOWER(BTRIM(COALESCE(s.record_status, 'Active'))) = 'active'))
+          )
           AND s.full_name IS NOT NULL
           AND TRIM(s.full_name) <> ''
           AND (
@@ -236,7 +242,8 @@ def get_students(
         {
             "tenant_id": current_school().tenant_id,
             "class_name": class_name,
-            "section": section
+            "section": section,
+            "status": (status or "all").strip().lower()
         }
     ).mappings().all()
 
@@ -1206,3 +1213,26 @@ def get_student_details(
         "student": dict(student),
         "parents": [dict(parent) for parent in parents]
     }
+
+@router.patch("/{student_id}/status")
+def update_student_status(student_id: int, payload: dict, db: Session = Depends(get_db)):
+    tenant_id = current_school().tenant_id
+    is_active = bool(payload.get("is_active"))
+    status = "Active" if is_active else "Inactive"
+
+    result = db.execute(text("""
+        UPDATE public.student_master
+        SET is_active = :is_active,
+            record_status = :record_status
+        WHERE tenant_id = :tenant_id
+          AND student_id = :student_id
+    """), {
+        "is_active": is_active,
+        "record_status": status,
+        "tenant_id": tenant_id,
+        "student_id": student_id,
+    })
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Student not found for this school")
+    db.commit()
+    return {"success": True, "student_id": student_id, "is_active": is_active, "record_status": status}

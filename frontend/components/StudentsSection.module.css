@@ -66,7 +66,7 @@
 
 .filterPanel {
   display: grid;
-  grid-template-columns: minmax(260px, 1.7fr) repeat(2, minmax(145px, 1fr)) auto;
+  grid-template-columns: minmax(260px, 1.7fr) repeat(3, minmax(112px, 1fr)) auto;
   align-items: end;
   gap: 12px;
   padding: 17px;
@@ -678,4 +678,66 @@
   .emptyState {
     min-height: 180px;
   }
+}
+
+/* Students tab reference-aligned status controls and pagination */
+.statusToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 27px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 150ms ease, opacity 150ms ease;
+}
+.statusToggle:hover:not(:disabled) { filter: brightness(1.12); }
+.statusToggle:disabled { cursor: wait; opacity: .65; }
+.isActive {
+  border-color: rgba(86, 204, 157, .28);
+  background: rgba(51, 166, 121, .14);
+  color: #85e2ba;
+}
+.isInactive {
+  border-color: rgba(255, 133, 150, .28);
+  background: rgba(194, 75, 96, .14);
+  color: #ffabb7;
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 20px 17px;
+  border-top: 1px solid rgba(183, 192, 230, .08);
+  color: #98a2c2;
+  font-size: 12px;
+}
+.paginationControls { display: inline-flex; align-items: center; gap: 8px; }
+.paginationControls button {
+  min-width: 62px;
+  padding: 8px 10px;
+  border: 1px solid rgba(191, 199, 236, .16);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .035);
+  color: #d3d9ee;
+  font-size: 12px;
+  cursor: pointer;
+}
+.paginationControls button:disabled { cursor: default; opacity: .4; }
+.paginationControls strong { min-width: 88px; color: #eef2ff; text-align: center; }
+@media (max-width: 1100px) {
+  .filterPanel { grid-template-columns: minmax(220px, 1.5fr) repeat(3, minmax(105px, 1fr)); }
+  .clearFilters { grid-column: 1 / -1; justify-self: end; }
+}
+@media (max-width: 760px) {
+  .filterPanel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .searchField { grid-column: 1 / -1; }
+  .clearFilters { grid-column: 1 / -1; width: 100%; }
+  .pagination { align-items: stretch; flex-direction: column; }
+  .paginationControls { justify-content: space-between; flex-wrap: wrap; }
 }

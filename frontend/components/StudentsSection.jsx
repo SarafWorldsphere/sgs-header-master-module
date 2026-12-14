@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -45,6 +45,10 @@ export default function StudentsSection({ students = [], loaded = false }) {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedClass, setSelectedClass] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 20;
+  const [updatingStudentId, setUpdatingStudentId] = useState(null);
   const [selectedStudent, setSelectedStudent] = useState(null);
 
   const activeStudents = useMemo(
@@ -221,12 +225,24 @@ export default function StudentsSection({ students = [], loaded = false }) {
     ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [classMaster, selectedClass]);
 
+  const statusStudents = useMemo(() => students.filter((student) => {
+    const active = student?.is_active === true && String(student?.record_status || "Active").toLowerCase() === "active";
+    if (statusFilter === "active") return active;
+    if (statusFilter === "inactive") return !active;
+    return true;
+  }), [students, statusFilter]);
+
   const filteredStudents = useMemo(() => {
-    return activeStudents.filter((student) => {
+    return students.filter((student) => {
+      const active = student?.is_active === true && String(student?.record_status || "Active").toLowerCase() === "active";
+      if (statusFilter === "active" && !active) return false;
+      if (statusFilter === "inactive" && active) return false;
       const searchFields = [
         student.full_name,
         student.admission_no,
         student.roll_no,
+        student.student_phone,
+        student.email_id,
       ];
       const matchesSearch =
         !debouncedSearch ||
@@ -240,12 +256,22 @@ export default function StudentsSection({ students = [], loaded = false }) {
         String(student.section_name || "").trim() === selectedSection;
       return matchesSearch && matchesClass && matchesSection;
     });
-  }, [activeStudents, debouncedSearch, selectedClass, selectedSection]);
+  }, [students, statusFilter, debouncedSearch, selectedClass, selectedSection]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
+  const pageStudents = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredStudents.slice(start, start + pageSize);
+  }, [filteredStudents, currentPage]);
+
+  useEffect(() => { setCurrentPage(1); }, [statusFilter, debouncedSearch, selectedClass, selectedSection]);
+  useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages); }, [currentPage, totalPages]);
 
   const hasActiveFilters =
     Boolean(searchValue) ||
     Boolean(selectedClass) ||
-    Boolean(selectedSection);
+    Boolean(selectedSection) ||
+    statusFilter !== "all";
   const analyticsErrors = Object.values(currentClassAnalytics).filter(
     (item) => item.status === "error",
   );
@@ -255,6 +281,19 @@ export default function StudentsSection({ students = [], loaded = false }) {
     setDebouncedSearch("");
     setSelectedClass("");
     setSelectedSection("");
+    setStatusFilter("all");
+  }
+
+  async function toggleStudentStatus(student) {
+    const nextActive = !(student?.is_active === true && String(student?.record_status || "Active").toLowerCase() === "active");
+    setUpdatingStudentId(student.student_id);
+    try {
+      await api.patch(`/students/${student.student_id}/status`, { is_active: nextActive });
+      window.location.reload();
+    } catch (error) {
+      window.alert(error?.response?.data?.detail || "Unable to update student status.");
+      setUpdatingStudentId(null);
+    }
   }
 
   function openProfile(student) {
@@ -278,7 +317,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
         tabIndex={0}
         aria-label={`Open ${name} profile`}
       >
-        <td>{student.admission_no || "—"}</td>
+        <td>{student.admission_no || " - "}</td>
         <td>
           <button
             type="button"
@@ -292,14 +331,17 @@ export default function StudentsSection({ students = [], loaded = false }) {
             <span className={styles.studentName}>{name}</span>
           </button>
         </td>
-        <td>{student.roll_no || "—"}</td>
-        <td>{student.class_name || "—"}</td>
-        <td>{student.section_name || "—"}</td>
+        <td>{student.roll_no || " - "}</td>
+        <td>{student.class_name || " - "}</td>
+        <td>{student.section_name || " - "}</td>
+        <td>{student.student_phone || " - "}</td>
+        <td>{student.email_id || " - "}</td>
+        
+        
         <td>
-          {student.parent_name || "—"}
-        </td>
-        <td>
-          {student.parent_phone || "—"}
+          <button type="button" className={`${styles.statusToggle} ${(student.is_active === true && String(student.record_status || "Active").toLowerCase() === "active") ? styles.isActive : styles.isInactive}`} disabled={updatingStudentId === student.student_id} onClick={(event) => { event.stopPropagation(); toggleStudentStatus(student); }}>
+            {updatingStudentId === student.student_id ? "Saving..." : (((student?.is_active === true && String(student?.record_status || "Active").toLowerCase() === "active") ? "Active" : "Inactive"))}
+          </button>
         </td>
         <td>
           <button
@@ -330,16 +372,20 @@ export default function StudentsSection({ students = [], loaded = false }) {
           <span className={styles.avatar}>{getInitials(name) || <UserRound size={17} />}</span>
           <div className={styles.cardNameBlock}>
             <h3>{name}</h3>
-            <span>Admission {student.admission_no || "—"}</span>
+            <span>Admission {student.admission_no || " - "}</span>
           </div>
           <ArrowUpRight className={styles.cardArrow} size={16} />
         </div>
         <div className={styles.cardDetails}>
-          <span><small>Class</small>{student.class_name || "—"}</span>
-          <span><small>Section</small>{student.section_name || "—"}</span>
-          <span><small>Roll number</small>{student.roll_no || "—"}</span>
-          <span><small>Parent / guardian</small>{student.parent_name || "—"}</span>
-          <span><small>Parent phone</small>{student.parent_phone || "—"}</span>
+          <span><small>Class</small>{student.class_name || " - "}</span>
+          <span><small>Section</small>{student.section_name || " - "}</span>
+          <span><small>Roll number</small>{student.roll_no || " - "}</span>
+          <span><small>Student phone</small>{student.student_phone || " - "}</span>
+          <span><small>Student email</small>{student.email_id || " - "}</span>
+          
+          
+          <span><small>Status</small>{student.is_active === true && String(student.record_status || "Active").toLowerCase() === "active" ? "Active" : "Inactive"}</span>
+          <button type="button" className={`${styles.statusToggle} ${(student.is_active === true && String(student.record_status || "Active").toLowerCase() === "active") ? styles.isActive : styles.isInactive}`} disabled={updatingStudentId === student.student_id} onClick={(event) => { event.stopPropagation(); toggleStudentStatus(student); }}>{updatingStudentId === student.student_id ? "Saving..." : ((student.is_active === true && String(student.record_status || "Active").toLowerCase() === "active") ? "Active Ã‚Â· Deactivate" : "Inactive Ã‚Â· Activate")}</button>
         </div>
         <button
           type="button"
@@ -370,7 +416,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
         </header>
         <div className={styles.loadingPanel} role="status">
           <span className={styles.spinner} />
-          <span>Loading active student records…</span>
+          <span>Loading active student recordsâ€¦</span>
         </div>
       </main>
     );
@@ -388,8 +434,8 @@ export default function StudentsSection({ students = [], loaded = false }) {
           </p>
         </div>
         <div className={styles.studentCount}>
-          <span>{filteredStudents.length}</span>
-          <small>{filteredStudents.length === 1 ? "student" : "students"}</small>
+          <span>{statusStudents.length}</span>
+          <small>{statusFilter === "all" ? "students" : `${statusFilter} students`}</small>
         </div>
       </header>
 
@@ -410,7 +456,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
               onClick={() => setSearchValue("")}
               aria-label="Clear search"
             >
-              ×
+              Ã—
             </button>
           )}
         </div>
@@ -426,7 +472,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
             }}
           >
             <option value="">
-              {classesLoading ? "Loading classes…" : "All classes"}
+              {classesLoading ? "Loading classesâ€¦" : "All classes"}
             </option>
             {classOptions.map((item) => (
               <option key={item.id} value={item.id}>
@@ -453,7 +499,16 @@ export default function StudentsSection({ students = [], loaded = false }) {
           </select>
         </div>
 
-        <button
+        <div className={styles.filterControl}>
+          <label htmlFor="students-status">Status</label>
+          <select id="students-status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="all">All</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+
+<button
           type="button"
           className={styles.clearFilters}
           onClick={clearFilters}
@@ -491,8 +546,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
               <h2>Student directory</h2>
             </div>
             <p>
-              {filteredStudents.length} of {activeStudents.length} active
-              students
+              Showing {filteredStudents.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}-{Math.min(currentPage * pageSize, filteredStudents.length)} of {filteredStudents.length} students
             </p>
           </div>
         </div>
@@ -507,16 +561,17 @@ export default function StudentsSection({ students = [], loaded = false }) {
                   <th>Roll no.</th>
                   <th>Class</th>
                   <th>Section</th>
-                  <th>Parent / guardian</th>
-                  <th>Parent phone</th>
+                  <th>Student Phone</th>
+                  <th>Student Email</th>
+<th>Status</th>
                   <th><span className={styles.srOnly}>Profile action</span></th>
                 </tr>
               </thead>
               <tbody>
-                {filteredStudents.map(renderStudentRow)}
+                {pageStudents.map(renderStudentRow)}
                 {filteredStudents.length === 0 && (
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={7}>
                       <div className={styles.emptyState}>
                         <div className={styles.emptyIcon}>
                           <UserRound size={20} />
@@ -541,7 +596,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
         </div>
 
         <div className={styles.mobileCards}>
-          {filteredStudents.map(renderStudentCard)}
+          {pageStudents.map(renderStudentCard)}
           {filteredStudents.length === 0 && (
             <div className={styles.emptyState}>
               <div className={styles.emptyIcon}>
@@ -560,6 +615,19 @@ export default function StudentsSection({ students = [], loaded = false }) {
             </div>
           )}
         </div>
+
+        {filteredStudents.length > 0 && (
+          <nav className={styles.pagination} aria-label="Student pagination">
+            <span>Showing {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, filteredStudents.length)} of {filteredStudents.length} students</span>
+            <div className={styles.paginationControls}>
+              <button type="button" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>First</button>
+              <button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={currentPage === 1}>Previous</button>
+              <strong>Page {currentPage} of {totalPages}</strong>
+              <button type="button" onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))} disabled={currentPage === totalPages}>Next</button>
+              <button type="button" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}>Last</button>
+            </div>
+          </nav>
+        )}
       </section>
 
       {selectedStudent && (
@@ -572,3 +640,4 @@ export default function StudentsSection({ students = [], loaded = false }) {
     </main>
   );
 }
+

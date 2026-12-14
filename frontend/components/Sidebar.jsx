@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import { useState } from "react";
@@ -32,6 +32,7 @@ export default function Sidebar({ isOpen, onClose }) {
     { id: "dashboard", href: "/dashboard", label: "Dashboard", icon: Home },
     { id: "students", href: "/students", label: "Students", icon: Users },
     { id: "teachers", href: "/teachers", label: "Teachers", icon: GraduationCap },
+    { id: "otherUsers", href: "/other-users", label: "Other Users", icon: Users },
     { id: "reports", href: "/reports", label: "Reports", icon: FileText },
     { id: "coverage", href: "/coverage", label: "Syllabus Coverage", icon: TrendingUp },
     { id: "completion", href: "/completion", label: "Subject Completion", icon: ListChecks },
@@ -40,6 +41,7 @@ export default function Sidebar({ isOpen, onClose }) {
     { id: "notifications", href: "/notifications", label: "Notifications", icon: Bell },
     { id: "functions", href: "/functions", label: "Functions", icon: CalendarDays },
     { id: "platformActivity", href: "/platform-activity", label: "Platform Activity", icon: Activity },
+
     { id: "logout", label: "Logout", icon: LogOut, danger: true },
   ];
 

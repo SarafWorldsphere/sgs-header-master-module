@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.database import get_db
@@ -46,6 +46,7 @@ def get_teachers(
         pattern="^(all|class|subject)$"
     ),
     subject: str | None = Query(default=None),
+    status: str = Query(default="all", pattern="^(all|active|inactive)$"),
     db: Session = Depends(get_db),
 ):
     query = """
@@ -145,8 +146,11 @@ def get_teachers(
         ) a ON TRUE
 
         WHERE t.tenant_id = :tenant_id
-          AND t.is_active = TRUE
-
+          AND (
+              :status = 'all'
+              OR (:status = 'active' AND t.is_active IS TRUE)
+              OR (:status = 'inactive' AND t.is_active IS NOT TRUE)
+          )
           AND (
               :teacher_type = 'all'
 
@@ -192,7 +196,28 @@ def get_teachers(
             "tenant_id": current_school().tenant_id,
             "teacher_type": teacher_type,
             "subject": subject.strip() if subject else None,
+            "status": (status or "all").strip().lower(),
         },
     ).mappings().all()
 
     return [dict(row) for row in result]
+
+@router.patch("/{teacher_id}/status")
+def update_teacher_status(teacher_id: int, payload: dict, db: Session = Depends(get_db)):
+    tenant_id = current_school().tenant_id
+    is_active = bool(payload.get("is_active"))
+
+    result = db.execute(text("""
+        UPDATE public.teacher_master
+        SET is_active = :is_active
+        WHERE tenant_id = :tenant_id
+          AND teacher_id = :teacher_id
+    """), {
+        "is_active": is_active,
+        "tenant_id": tenant_id,
+        "teacher_id": teacher_id,
+    })
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Teacher not found for this school")
+    db.commit()
+    return {"success": True, "teacher_id": teacher_id, "is_active": is_active}
