@@ -1,0 +1,644 @@
+﻿.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.heading p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.filters label span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filters select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 13px;
+}
+
+.filters select:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.assessmentBox,
+.report {
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.assessmentBox h3,
+.reportHeader h3 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.assessmentList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.assessmentOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.assessmentOption input {
+  margin-top: 3px;
+  accent-color: #2563eb;
+}
+
+.assessmentOption span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.assessmentOption strong {
+  color: #334155;
+  font-size: 13px;
+}
+
+.assessmentOption small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.hint {
+  margin: 13px 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.generate,
+.export {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.generate:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.reportHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.export {
+  background: #15803d;
+  white-space: nowrap;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.table th,
+.table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.table th {
+  background: #f8fafc;
+  color: #334155;
+  font-weight: 700;
+}
+
+.table th small {
+  display: block;
+  margin-top: 5px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.table td {
+  color: #475569;
+}
+
+.table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.improved {
+  color: #15803d;
+}
+
+.declined {
+  color: #dc2626;
+}
+
+@media (max-width: 1100px) {
+  .filters {
+    grid-template-columns: repeat(3, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+
+  .assessmentList {
+    grid-template-columns: 1fr;
+  }
+
+  .reportHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 420px) {
+  .filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Student Results - Dashboard dark navy theme */
+.filters,
+.assessmentBox,
+.report {
+  background: #111d42;
+  border: 1px solid #263967;
+  color: #f1f5ff;
+  border-radius: 12px;
+}
+
+.filters label span,
+.assessmentBox h3,
+.reportHeader h3 {
+  color: #f1f5ff;
+}
+
+.filters select,
+.teacherSearch {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #344a7c;
+  border-radius: 8px;
+  background: #182750;
+  color: #f1f5ff;
+  font-size: 13px;
+  outline: none;
+}
+
+.filters select:focus,
+.teacherSearch:focus {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.18);
+}
+
+.filters select:disabled {
+  background: #17213e;
+  color: #7f8eae;
+}
+
+.teacherSearch::placeholder {
+  color: #94a3c2;
+}
+
+.searchHint {
+  color: #fca5a5;
+  font-size: 11px;
+}
+
+.assessmentOption {
+  background: #182750;
+  border-color: #344a7c;
+}
+
+.assessmentOption:hover {
+  border-color: #8b5cf6;
+  background: #202f5b;
+}
+
+.assessmentOption strong {
+  color: #f1f5ff;
+}
+
+.assessmentOption small,
+.hint,
+.heading p {
+  color: #a7b6d5;
+}
+
+.table {
+  min-width: 650px;
+}
+
+.table th {
+  background: #1c2c55;
+  color: #f1f5ff;
+  border-color: #344a7c;
+}
+
+.table td {
+  color: #dbe5fa;
+  border-color: #2b3c66;
+}
+
+.table tbody tr:hover {
+  background: #1b2b53;
+}
+
+.improved {
+  color: #4ade80;
+}
+
+.declined {
+  color: #f87171;
+}
+
+@media (max-width: 700px) {
+  .wrapper {
+    gap: 14px;
+  }
+
+  .filters {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+
+  .assessmentBox,
+  .report {
+    padding: 14px;
+  }
+
+  .reportHeader {
+    gap: 10px;
+  }
+
+  .export {
+    width: 100%;
+  }
+
+  .tableWrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Student Results - Navy Theme & Responsive Fix */
+
+.wrapper {
+  width: 100%;
+  min-width: 0;
+  color: #f8fafc;
+  box-sizing: border-box;
+}
+
+.wrapper * {
+  box-sizing: border-box;
+}
+
+.heading h2 {
+  color: #ffffff;
+}
+
+.heading p {
+  color: #94a3b8;
+}
+
+/* All filters stay inside one card */
+.filters {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  background: #111c3d;
+  border: 1px solid #263b70;
+}
+
+.filters label {
+  width: 100%;
+  min-width: 0;
+}
+
+.filters label span {
+  color: #e2e8f0;
+}
+
+/* Teacher search and dropdown have the same style */
+.teacherSearch,
+.filters select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #344a78;
+  border-radius: 8px;
+  background: #0d1733;
+  color: #f8fafc;
+  font-size: 13px;
+}
+
+.teacherSearch::placeholder {
+  color: #94a3b8;
+}
+
+.teacherSearch:focus,
+.filters select:focus {
+  outline: none;
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.18);
+}
+
+.filters select:disabled {
+  background: #172342;
+  color: #64748b;
+}
+
+.searchHint {
+  color: #fca5a5;
+  font-size: 11px;
+}
+
+/* Assessment and result cards */
+.assessmentBox,
+.report {
+  width: 100%;
+  min-width: 0;
+  background: #111c3d;
+  border-color: #263b70;
+}
+
+.assessmentBox h3,
+.reportHeader h3 {
+  color: #f8fafc;
+}
+
+.assessmentOption {
+  min-width: 0;
+  background: #172448;
+  border-color: #344a78;
+}
+
+.assessmentOption strong {
+  color: #f1f5f9;
+}
+
+.assessmentOption small,
+.hint {
+  color: #94a3b8;
+}
+
+.tableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table {
+  min-width: 650px;
+}
+
+.table th {
+  background: #1e2c50;
+  color: #f8fafc;
+  border-color: #344568;
+}
+
+.table td {
+  color: #e2e8f0;
+  border-color: #293b62;
+}
+
+.table tbody tr:hover {
+  background: #1a294b;
+}
+
+.generate {
+  background: linear-gradient(100deg, #7c3aed, #4f46e5);
+}
+
+.export {
+  background: #15803d;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .wrapper {
+    gap: 14px;
+  }
+
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+    padding: 14px;
+  }
+
+  .filters label {
+    width: 100%;
+  }
+
+  .teacherSearch,
+  .filters select {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .assessmentBox,
+  .report {
+    padding: 13px;
+  }
+
+  .assessmentList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reportHeader {
+    align-items: stretch;
+  }
+
+  .export,
+  .generate {
+    width: 100%;
+  }
+
+  .table {
+    min-width: 650px;
+  }
+}
+
+/* Teacher searchable dropdown and tablet layout fix */
+
+.teacherPicker {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.teacherSearch {
+  display: block;
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #344a78;
+  border-radius: 8px;
+  background: #0d1733;
+  color: #f8fafc;
+  font-size: 13px;
+}
+
+.teacherSearch::placeholder {
+  color: #94a3b8;
+}
+
+.teacherDropdown {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid #344a78;
+  border-radius: 8px;
+  background: #111c3d;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+}
+
+.teacherDropdown button {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #f8fafc;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.teacherDropdown button:hover {
+  background: #263b70;
+}
+
+.teacherDropdown p {
+  margin: 0;
+  padding: 10px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+/* Use available content width, not only screen width */
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+}
+
+@media (min-width: 601px) and (max-width: 1100px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

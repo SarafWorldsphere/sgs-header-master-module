@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AcademicAnalytics from "@/components/AcademicAnalytics";
+import StudentResultsTab from "@/components/performance/StudentResultsTab";
 import {
   BarChart3,
   Users,
@@ -365,6 +366,17 @@ const handleGenerateReport = async () => {
             >
               <GraduationCap size={23} />
               Academic Analytics
+            </button>
+
+            <button
+              type="button"
+              className={
+                activeTab === "studentResults" ? styles.activeTab : ""
+              }
+              onClick={() => handleTabChange("studentResults")}
+            >
+              <BookOpen size={23} />
+              Student Results
             </button>
           </div>
 
@@ -854,7 +866,7 @@ const handleGenerateReport = async () => {
                                         covered as at this date. A dash means
                                         the class has no lesson plan sub-topics
                                         to count yet, which is not the same as
-                                        nothing covered — so it must not read
+                                        nothing covered - so it must not read
                                         as 0%.
                                       */}
                                       <td>
@@ -889,7 +901,11 @@ const handleGenerateReport = async () => {
             </>
           )}
 
-       {/* ACADEMIC ANALYTICS */}
+       {activeTab === "studentResults" && (
+            <StudentResultsTab teacherMaster={teacherMaster} />
+          )}
+
+          {/* ACADEMIC ANALYTICS */}
 {activeTab === "academic" && (
   <AcademicAnalytics
     classMaster={classMaster}

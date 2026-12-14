@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   createContext,
@@ -112,6 +112,7 @@ export function DashboardProvider({ children }) {
         const res = await api.get("/dashboard/");
         const data = res.data || {};
         setDashboardSummary(data.summary || {});
+console.log("DASHBOARD SUMMARY:", data.summary);
         setPerformanceData(Array.isArray(data.performance) ? data.performance : []);
         setPieData(Array.isArray(data.pass_fail) ? data.pass_fail : []);
         setDashboardOptions(data.options || { classes: [], sections: [], subjects: [] });
@@ -357,3 +358,4 @@ export function useDashboard() {
   if (!context) throw new Error("useDashboard must be used within DashboardProvider");
   return context;
 }
+

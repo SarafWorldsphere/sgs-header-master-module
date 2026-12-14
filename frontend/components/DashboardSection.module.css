@@ -839,3 +839,14 @@
     transition: none;
   }
 }
+
+.metricStatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.activeCount { color: #16a34a; }
+.inactiveCount { color: #dc2626; }

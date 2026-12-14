@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -31,7 +31,7 @@ function number(value) {
 }
 
 function formatMetric(value, percentage = false) {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined) return "â€”";
   const text = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
   return percentage ? `${text}%` : text;
 }
@@ -68,7 +68,7 @@ function ChartTooltip({ active, payload, label }) {
   );
 }
 
-function MetricCard({ icon: Icon, label, value, percentage, loading }) {
+function MetricCard({ icon: Icon, label, value, percentage, loading, activeCount, inactiveCount }) {
   const numeric = number(value);
   return (
     <article className={styles.metricCard}>
@@ -76,6 +76,12 @@ function MetricCard({ icon: Icon, label, value, percentage, loading }) {
       <div className={styles.metricContent}>
         <p>{label}</p>
         <strong>{loading ? "Loading" : formatMetric(numeric, percentage)}</strong>
+        {activeCount !== undefined && (
+          <div className={styles.metricStatus}>
+            <span className={styles.activeCount}>Active: {activeCount}</span>
+            <span className={styles.inactiveCount}>Inactive: {inactiveCount}</span>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -217,8 +223,16 @@ export default function DashboardSection({
     .filter((item) => item.name && item.value !== null);
   const hasPieData = validPieData.some((item) => item.value > 0);
 
-  const classSections = options.sections.filter((row) => String(row.class_id) === String(subjectClassId));
-  const supportSections = options.sections.filter((row) => String(row.class_id) === String(supportClassId));
+  const classSections = options.sections
+    .filter((row) => String(row.class_id) === String(subjectClassId))
+    .flatMap((row) => String(row.section_name || "").split(",")
+      .map((name) => ({ ...row, section_name: name.trim() }))
+      .filter((item) => item.section_name));
+  const supportSections = options.sections
+    .filter((row) => String(row.class_id) === String(supportClassId))
+    .flatMap((row) => String(row.section_name || "").split(",")
+      .map((name) => ({ ...row, section_name: name.trim() }))
+      .filter((item) => item.section_name));
   const supportSubjects = options.subjects.filter((row) => !supportClassId || String(row.class_id) === String(supportClassId));
   const unread = unreadCount === null || unreadCount === undefined || unreadCount === ""
     ? null
@@ -280,8 +294,8 @@ export default function DashboardSection({
       )}
 
       <section className={styles.metrics} aria-label="School key performance indicators">
-        <MetricCard icon={Users} label="Total Students" value={summary.total_students} loading={loading} />
-        <MetricCard icon={GraduationCap} label="Total Teachers" value={summary.total_teachers} loading={loading} />
+        <MetricCard icon={Users} label="Total Students" value={summary.total_students} activeCount={summary.active_students} inactiveCount={summary.inactive_students} loading={loading} />
+        <MetricCard icon={GraduationCap} label="Total Teachers" value={summary.total_teachers} activeCount={summary.active_teachers} inactiveCount={summary.inactive_teachers} loading={loading} />
         <MetricCard icon={Percent} label="Overall Pass Percentage" value={summary.pass_percentage} percentage loading={loading} />
         <MetricCard icon={BookOpen} label="Total Classes" value={summary.total_classes} loading={loading} />
       </section>
@@ -565,7 +579,7 @@ export default function DashboardSection({
               <div className={styles.tableWrap}>
                 <table className={styles.supportTable}>
                   <thead><tr><th>Student Name</th><th>Admission No.</th><th>Roll No.</th><th>Section</th><th>Academic %</th></tr></thead>
-                  <tbody>{supportData.items.map((student) => <tr key={student.student_id}><td>{student.student_name}</td><td>{student.admission_no || "—"}</td><td>{student.roll_no || "—"}</td><td>{student.section || "—"}</td><td>{formatMetric(number(student.academic_percentage), true)}</td></tr>)}</tbody>
+                  <tbody>{supportData.items.map((student) => <tr key={student.student_id}><td>{student.student_name}</td><td>{student.admission_no || "â€”"}</td><td>{student.roll_no || "â€”"}</td><td>{student.section || "â€”"}</td><td>{formatMetric(number(student.academic_percentage), true)}</td></tr>)}</tbody>
                 </table>
               </div>
               <div className={styles.pagination}>
@@ -609,3 +623,5 @@ export default function DashboardSection({
     </main>
   );
 }
+
+
