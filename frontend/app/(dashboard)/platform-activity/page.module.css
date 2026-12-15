@@ -1132,3 +1132,204 @@
     gap: 8px;
   }
 }
+/* Platform Activity - SGS style line chart */
+.lineChartWrap {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 0 4px;
+  overflow: hidden;
+}
+
+.lineChartSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 230px;
+  overflow: visible;
+}
+
+.chartGridLine {
+  stroke: rgba(151, 177, 215, 0.18);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+}
+
+.chartAxisText {
+  fill: #a9bddb;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.chartLine {
+  fill: none;
+  stroke: #3985ff;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chartPoint {
+  fill: #55c2ff;
+  stroke: #101d36;
+  stroke-width: 2.5;
+  cursor: pointer;
+  transition: r 0.15s ease;
+}
+
+.chartPoint:hover {
+  r: 7;
+}
+
+.dailyChart {
+  display: block;
+  width: 100%;
+  padding: 12px 0 4px;
+}
+
+@media (max-width: 600px) {
+  .lineChartSvg {
+    min-height: 190px;
+  }
+
+  .chartAxisText {
+    font-size: 10px;
+  }
+}
+
+/* User Activity History Drawer */
+.userHistoryLink {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary, #60a5fa);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.userHistoryLink:hover {
+  text-decoration: underline;
+}
+.drawerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+}
+.historyDrawer {
+  width: min(520px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel, #111827);
+  color: var(--text, #f9fafb);
+  border-left: 1px solid var(--border, #374151);
+  box-shadow: -12px 0 40px rgba(0,0,0,.25);
+  animation: historyDrawerIn .22s ease-out;
+}
+.drawerHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px;
+  border-bottom: 1px solid var(--border, #374151);
+}
+.drawerHeader h2 {
+  margin: 8px 0 5px;
+  font-size: 21px;
+}
+.drawerHeader p {
+  margin: 0;
+  color: var(--muted, #9ca3af);
+  font-size: 13px;
+}
+.drawerEyebrow {
+  color: var(--muted, #9ca3af);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.drawerClose {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid var(--border, #374151);
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.drawerBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+.drawerEmpty,
+.drawerError {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--muted, #9ca3af);
+}
+.drawerError {
+  color: #f87171;
+}
+.historyTimeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.historyItem {
+  position: relative;
+  display: flex;
+  gap: 15px;
+  padding: 0 0 25px;
+}
+.historyItem:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 13px;
+  bottom: 0;
+  width: 1px;
+  background: var(--border, #374151);
+}
+.historyDot {
+  width: 11px;
+  height: 11px;
+  margin-top: 4px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 0 4px rgba(96,165,250,.13);
+}
+.historyContent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.historyContent strong {
+  text-transform: capitalize;
+  font-size: 14px;
+}
+.historyContent span,
+.historyContent time {
+  color: var(--muted, #9ca3af);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@keyframes historyDrawerIn {
+  from { transform: translateX(30px); opacity: .7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (max-width: 600px) {
+  .historyDrawer { width: 100%; }
+  .drawerHeader, .drawerBody { padding: 18px; }
+}

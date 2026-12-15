@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -156,6 +156,8 @@ export default function DashboardSection({
   const [supportClassId, setSupportClassId] = useState("");
   const [supportSection, setSupportSection] = useState("");
   const [supportSubject, setSupportSubject] = useState("");
+  const [supportMinPercentage, setSupportMinPercentage] = useState("0");
+  const [supportMaxPercentage, setSupportMaxPercentage] = useState("40");
   const [supportApplied, setSupportApplied] = useState(false);
   const [supportData, setSupportData] = useState({ items: [], page: 1, page_size: 10, total: 0, pages: 0 });
   const [supportLoading, setSupportLoading] = useState(false);
@@ -246,6 +248,8 @@ export default function DashboardSection({
         class_id: supportClassId || undefined,
         section: supportSection || undefined,
         subject: supportSubject || undefined,
+        min_percentage: supportMinPercentage,
+        max_percentage: supportMaxPercentage,
         page,
         page_size: 10,
       },
@@ -262,6 +266,9 @@ export default function DashboardSection({
   }
 
   function applySupport() {
+    const min = Number(supportMinPercentage);
+    const max = Number(supportMaxPercentage);
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max > 100 || min > max) return;
     if (!supportClassId && !supportSection && !supportSubject) return;
     setSupportApplied(true);
     fetchSupport(1);
@@ -271,6 +278,8 @@ export default function DashboardSection({
     setSupportClassId("");
     setSupportSection("");
     setSupportSubject("");
+    setSupportMinPercentage("0");
+    setSupportMaxPercentage("40");
     setSupportApplied(false);
     setSupportError(false);
     setSupportData({ items: [], page: 1, page_size: 10, total: 0, pages: 0 });
@@ -559,13 +568,15 @@ export default function DashboardSection({
 
         <section className={`${styles.panel} ${styles.fullWidth}`} aria-labelledby="attention-title">
           <div className={styles.panelHeader}>
-            <div><p className={styles.panelEyebrow}>STUDENT SUPPORT</p><h3 id="attention-title">Students Requiring Attention</h3><p className={styles.tagline}>Students with less than 40% academic performance who may require additional support.</p></div>
+            <div><p className={styles.panelEyebrow}>STUDENT SUPPORT</p><h3 id="attention-title">Students Requiring Attention</h3><p className={styles.tagline}>Find students by subject-wise academic performance using your selected percentage range.</p></div>
           </div>
           <div className={styles.supportFilters}>
             <label className={styles.filter}><span>Class</span><select value={supportClassId} onChange={(event) => { setSupportClassId(event.target.value); setSupportSection(""); setSupportSubject(""); }}><option value="">Select class</option>{options.classes.map((item) => <option key={item.class_id} value={item.class_id}>{item.class_name}</option>)}</select></label>
             <label className={styles.filter}><span>Section</span><select value={supportSection} onChange={(event) => setSupportSection(event.target.value)}><option value="">All Sections</option>{supportSections.map((item) => <option key={`${item.class_id}-${item.section_name}`} value={item.section_name}>{item.section_name}</option>)}</select></label>
             <label className={styles.filter}><span>Subject</span><select value={supportSubject} onChange={(event) => setSupportSubject(event.target.value)}><option value="">All Subjects</option>{supportSubjects.map((item) => <option key={`${item.class_id}-${item.normalized_name}`} value={item.subject_name}>{item.subject_name}</option>)}</select></label>
-            <button type="button" className={styles.applyButton} disabled={!supportClassId && !supportSection && !supportSubject} onClick={applySupport}>Apply Filters</button>
+            <label className={`${styles.filter} ${styles.rangeFilter}`}><span>Min %</span><input type="number" min="0" max="100" step="0.01" value={supportMinPercentage} onChange={(event) => setSupportMinPercentage(event.target.value)} aria-label="Minimum academic percentage" /></label>
+            <label className={`${styles.filter} ${styles.rangeFilter}`}><span>Max %</span><input type="number" min="0" max="100" step="0.01" value={supportMaxPercentage} onChange={(event) => setSupportMaxPercentage(event.target.value)} aria-label="Maximum academic percentage" /></label>
+            <button type="button" className={styles.applyButton} disabled={(!supportClassId && !supportSection && !supportSubject) || !supportMinPercentage || !supportMaxPercentage || Number(supportMinPercentage) > Number(supportMaxPercentage) || Number(supportMinPercentage) < 0 || Number(supportMaxPercentage) > 100} onClick={applySupport}>Apply Filters</button>
             <button type="button" className={styles.clearButton} onClick={clearSupport}>Clear Filters</button>
           </div>
 
@@ -578,8 +589,8 @@ export default function DashboardSection({
             <>
               <div className={styles.tableWrap}>
                 <table className={styles.supportTable}>
-                  <thead><tr><th>Student Name</th><th>Admission No.</th><th>Roll No.</th><th>Section</th><th>Academic %</th></tr></thead>
-                  <tbody>{supportData.items.map((student) => <tr key={student.student_id}><td>{student.student_name}</td><td>{student.admission_no || "â€”"}</td><td>{student.roll_no || "â€”"}</td><td>{student.section || "â€”"}</td><td>{formatMetric(number(student.academic_percentage), true)}</td></tr>)}</tbody>
+                  <thead><tr><th>Student Name</th><th>Admission No.</th><th>Roll No.</th><th>Section</th><th>Subject</th><th>Academic %</th></tr></thead>
+                  <tbody>{supportData.items.map((student) => <tr key={`${student.student_id}-${student.subject}`}><td>{student.student_name}</td><td>{student.admission_no || "â€”"}</td><td>{student.roll_no || "â€”"}</td><td>{student.section || "â€”"}</td><td>{student.subject || "â€”"}</td><td>{formatMetric(number(student.academic_percentage), true)}</td></tr>)}</tbody>
                 </table>
               </div>
               <div className={styles.pagination}>

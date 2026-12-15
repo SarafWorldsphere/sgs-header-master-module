@@ -611,14 +611,45 @@
 
 .supportFilters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-end;
-  gap: 9px;
+  gap: 8px;
   margin-bottom: 14px;
+  overflow-x: auto;
+  padding-bottom: 3px;
 }
 
 .supportFilters .filter {
-  min-width: 130px;
+  flex: 1 1 0;
+  min-width: 105px;
+}
+
+.supportFilters .filter select,
+.supportFilters .filter input {
+  width: 100%;
+  min-width: 0;
+}
+
+.rangeFilter {
+  flex: 0 0 76px !important;
+  min-width: 76px !important;
+}
+
+.rangeFilter input {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  outline: none;
+  background: #1b2546;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 11px;
+}
+
+.rangeFilter input:focus-visible {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.17);
 }
 
 .applyButton,

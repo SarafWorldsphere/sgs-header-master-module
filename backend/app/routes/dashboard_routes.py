@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
@@ -440,10 +440,14 @@ def dashboard_student_support(
     class_id: int | None = Query(default=None, gt=0),
     section: str | None = None,
     subject: str | None = None,
+    min_percentage: float = Query(default=0, ge=0, le=100),
+    max_percentage: float = Query(default=40, ge=0, le=100),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=10, le=15),
     db: Session = Depends(get_db),
 ):
+    if min_percentage > max_percentage:
+        raise HTTPException(status_code=422, detail="min_percentage cannot exceed max_percentage")
     if not any([class_id, section and section.strip(), subject and subject.strip()]):
         return {"items": [], "page": page, "page_size": page_size, "total": 0, "pages": 0}
 
@@ -451,49 +455,42 @@ def dashboard_student_support(
     section = section.strip()[:100] if section else None
     subject = subject.strip()[:200] if subject else None
     offset = (page - 1) * page_size
-
     params = {
         "tenant_id": tenant_id,
         "limit": page_size,
         "offset": offset,
+        "min_percentage": min_percentage,
+        "max_percentage": max_percentage,
     }
     support_filters = []
     if class_id is not None:
         support_filters.append("s.class_id = :class_id")
         params["class_id"] = class_id
     if section is not None:
-        support_filters.append(
-            "LOWER(TRIM(COALESCE(s.section, a.section, ''))) = LOWER(:section)"
-        )
+        support_filters.append("LOWER(TRIM(COALESCE(s.section, a.section, ''))) = LOWER(:section)")
         params["section"] = section
     if subject is not None:
-        support_filters.append(
-            "LOWER(TRIM(COALESCE(a.subject, ''))) = LOWER(:subject)"
-        )
+        support_filters.append("LOWER(TRIM(COALESCE(a.subject, ''))) = LOWER(:subject)")
         params["subject"] = subject
-    support_filter_sql = "".join(
-        f"\n              AND {condition}" for condition in support_filters
-    )
+    support_filter_sql = "".join(f"\n              AND {condition}" for condition in support_filters)
 
-    rows = db.execute(text(f"""
-        WITH support AS (
+    query = f"""
+        WITH subject_support AS (
             SELECT s.student_id,
-               s.full_name AS student_name,
+                   s.full_name AS student_name,
                    s.admission_no,
                    s.roll_no,
-               COALESCE(NULLIF(TRIM(s.section), ''), 'No Section') AS section,
+                   COALESCE(NULLIF(TRIM(s.section), ''), NULLIF(TRIM(a.section), ''), 'No Section') AS section,
+                   COALESCE(NULLIF(TRIM(a.subject), ''), 'Unspecified Subject') AS subject,
                    SUM(r.marks_obtained::numeric) AS total_obtained,
                    SUM(a.max_marks::numeric) AS total_max
             FROM public.assessment_results r
             JOIN public.assessments a
-              ON a.tenant_id = r.tenant_id
-             AND a.assessment_id = r.assessment_id
+              ON a.tenant_id = r.tenant_id AND a.assessment_id = r.assessment_id
             JOIN public.student_master s
-              ON s.tenant_id = r.tenant_id
-             AND s.student_id = r.student_id
+              ON s.tenant_id = r.tenant_id AND s.student_id = r.student_id
             JOIN public.class_master c
-              ON c.tenant_id = s.tenant_id
-             AND c.class_id = s.class_id
+              ON c.tenant_id = s.tenant_id AND c.class_id = s.class_id
             WHERE r.tenant_id = :tenant_id
               AND a.record_status = 'Active'
               AND r.record_status = 'Active'
@@ -505,34 +502,33 @@ def dashboard_student_support(
               AND a.max_marks IS NOT NULL
               AND a.max_marks > 0
               {support_filter_sql}
-            GROUP BY s.student_id, s.full_name, s.admission_no, s.roll_no, s.section
+            GROUP BY s.student_id, s.full_name, s.admission_no, s.roll_no,
+                     s.section, a.section, COALESCE(NULLIF(TRIM(a.subject), ''), 'Unspecified Subject')
         ),
         final_support AS (
             SELECT *, ROUND(total_obtained / NULLIF(total_max, 0) * 100, 2) AS academic_percentage
-            FROM support
+            FROM subject_support
         )
-        SELECT student_id, student_name, admission_no, roll_no, section, academic_percentage
+        SELECT student_id, student_name, admission_no, roll_no, section, subject, academic_percentage
         FROM final_support
-        WHERE academic_percentage < 40
-        ORDER BY academic_percentage ASC, student_name ASC
+        WHERE academic_percentage BETWEEN :min_percentage AND :max_percentage
+        ORDER BY academic_percentage ASC, student_name ASC, subject ASC
         LIMIT :limit OFFSET :offset
-    """), params).mappings().all()
-
-    count = db.execute(text(f"""
-        WITH support AS (
+    """
+    rows = db.execute(text(query), params).mappings().all()
+    count_query = f"""
+        WITH subject_support AS (
             SELECT s.student_id,
+                   COALESCE(NULLIF(TRIM(a.subject), ''), 'Unspecified Subject') AS subject,
                    SUM(r.marks_obtained::numeric) AS total_obtained,
                    SUM(a.max_marks::numeric) AS total_max
             FROM public.assessment_results r
             JOIN public.assessments a
-              ON a.tenant_id = r.tenant_id
-             AND a.assessment_id = r.assessment_id
+              ON a.tenant_id = r.tenant_id AND a.assessment_id = r.assessment_id
             JOIN public.student_master s
-              ON s.tenant_id = r.tenant_id
-             AND s.student_id = r.student_id
+              ON s.tenant_id = r.tenant_id AND s.student_id = r.student_id
             JOIN public.class_master c
-              ON c.tenant_id = s.tenant_id
-             AND c.class_id = s.class_id
+              ON c.tenant_id = s.tenant_id AND c.class_id = s.class_id
             WHERE r.tenant_id = :tenant_id
               AND a.record_status = 'Active'
               AND r.record_status = 'Active'
@@ -544,13 +540,13 @@ def dashboard_student_support(
               AND a.max_marks IS NOT NULL
               AND a.max_marks > 0
               {support_filter_sql}
-            GROUP BY s.student_id
+            GROUP BY s.student_id, COALESCE(NULLIF(TRIM(a.subject), ''), 'Unspecified Subject')
         )
         SELECT COUNT(*) AS total
-        FROM support
-        WHERE total_obtained / NULLIF(total_max, 0) * 100 < 40
-    """), params).mappings().fetchone()
-
+        FROM subject_support
+        WHERE ROUND(total_obtained / NULLIF(total_max, 0) * 100, 2) BETWEEN :min_percentage AND :max_percentage
+    """
+    count = db.execute(text(count_query), params).mappings().fetchone()
     total = int(dict(count or {}).get("total", 0))
     return {
         "items": [dict(row) for row in rows],

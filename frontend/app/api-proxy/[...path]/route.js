@@ -44,6 +44,17 @@ async function proxyRequest(request, { params }) {
   upstreamUrl.search = new URL(request.url).search;
 
   const headers = new Headers();
+    const cookieHeader = request.headers.get("cookie") || "";
+  const headmasterSessionCookie = cookieHeader
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) =>
+      part.startsWith("headmaster_planner_session=")
+    );
+
+  if (headmasterSessionCookie) {
+    headers.set("cookie", headmasterSessionCookie);
+  }
   for (const name of forwardedHeaders) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);

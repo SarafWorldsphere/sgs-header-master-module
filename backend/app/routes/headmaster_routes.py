@@ -1,11 +1,10 @@
-
+﻿
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from saraswati_tenant.context import current_school
 
 from app.database import get_db
-
 from app.controllers.headmaster_controller import (
     get_assignment_report,
     get_academic_analytics,
@@ -171,3 +170,4 @@ def translate(
         data,
         user_info
     )
+
