@@ -29,7 +29,8 @@ export default function Topbar({
 
         <div className={styles.headerText}>
           <span className={styles.headerEyebrow}>HEADMASTER DASHBOARD</span>
-          <h1>Welcome, {headmaster?.name || "Headmaster"}!</h1>
+          <h1>Welcome, {headmaster?.name || headmaster?.full_name || "Headmaster"}!</h1>
+          
           <p>School-wide performance, teacher metrics, and MIS insights — powered by SWAIS AI.</p>
         </div>
       </div>
@@ -56,3 +57,4 @@ export default function Topbar({
     </header>
   );
 }
+

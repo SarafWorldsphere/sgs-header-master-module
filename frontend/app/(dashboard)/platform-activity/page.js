@@ -1,52 +1,12 @@
-"use client";
+﻿"use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "@/services/api";
-import {
-  Activity, Users, LogIn, Eye, BookOpen, Sparkles,
-  Clock, RefreshCw, Search, ChevronDown, AlertCircle,
-  GraduationCap, UserRound, School, LayoutDashboard,
-  Menu, X
-} from "lucide-react";
+import { Activity, Users, UserCheck, UserX, RefreshCw, Search, X, Clock, ChevronRight, School } from "lucide-react";
 import styles from "./page.module.css";
 
-const platformActivityRequestQueue = (() => {
-  const pending = [];
-  let active = 0;
-  const maxConcurrent = 2;
-
-  const drain = () => {
-    while (active < maxConcurrent && pending.length > 0) {
-      const { task, resolve, reject } = pending.shift();
-      active += 1;
-
-      Promise.resolve()
-        .then(task)
-        .then(resolve, reject)
-        .finally(() => {
-          active -= 1;
-          drain();
-        });
-    }
-  };
-
-  return (task) =>
-    new Promise((resolve, reject) => {
-      pending.push({ task, resolve, reject });
-      drain();
-    });
-})();
-
-const api = axios.create({
-  adapter: (config) =>
-    platformActivityRequestQueue(() =>
-      axios.getAdapter("xhr")(config)
-    ),
-  baseURL: API_BASE_URL,
-  timeout: 30000,
-});
-
+const api = axios.create({ baseURL: API_BASE_URL, timeout: 30000 });
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
     const token = localStorage.getItem("token");
@@ -55,681 +15,238 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-
-
-
-
-const roles = [
-  { id: "all", label: "Overview" },
-  { id: "faculty", label: "Teachers" },
-  { id: "student", label: "Students" },
-  { id: "parent", label: "Parents" },
-  { id: "headmaster", label: "Headmaster" },
+const ROLES = [
+  { value: "all", label: "All roles" },
+  { value: "student", label: "Students" },
+  { value: "parent", label: "Parents" },
+  { value: "faculty", label: "Teachers" },
+  { value: "headmaster", label: "Headmaster" },
 ];
-
-const errorMessage = (e) =>
-  e?.response?.data?.detail || e?.message || "Unable to load data";
-
-const formatNumber = (value) =>
-  Number(value || 0).toLocaleString("en-IN");
-
-const formatDate = (value) => {
-  if (!value) return "No matching login";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-const getRows = (data, key) =>
-  Array.isArray(data?.[key]) ? data[key] : [];
+const rows = (data, key) => Array.isArray(data?.[key]) ? data[key] : [];
+const fmt = (v) => Number(v || 0).toLocaleString("en-IN");
+const dateFmt = (v) => v ? new Date(v).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "No login recorded";
+const nameOf = (u) => u.user_name || u.full_name || "Unknown user";
 
 export default function PlatformActivityPage() {
-  const [activeSection, setActiveSection] = useState("active");
+  const [tab, setTab] = useState("recent");
+  const [days, setDays] = useState("7");
   const [summary, setSummary] = useState({});
-  const [roleStats, setRoleStats] = useState([]);
-  const [classes, setClasses] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [roleUserCounts, setRoleUserCounts] = useState([]);
-  const [inactiveUsers, setInactiveUsers] = useState([]);
-  const [features, setFeatures] = useState([]);
+  const [counts, setCounts] = useState([]);
+  const [trend, setTrend] = useState([]);
   const [events, setEvents] = useState([]);
-
-  const [activeRole, setActiveRole] = useState("all");
-  const [userRole, setUserRole] = useState("student");
-  const [inactiveRole, setInactiveRole] = useState("student");
-  const [className, setClassName] = useState("");
-  const [section, setSection] = useState("");
-  const [inactiveDays, setInactiveDays] = useState("7");
-  const [featureDays, setFeatureDays] = useState("30");
-  const [moduleName, setModuleName] = useState("");
+  const [users, setUsers] = useState([]);
+  const [status, setStatus] = useState("all");
+  const [role, setRole] = useState("all");
   const [search, setSearch] = useState("");
-
-  const [loading, setLoading] = useState(true);
-  const [usersLoading, setUsersLoading] = useState(false);
-  const [inactiveLoading, setInactiveLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [userHistory, setUserHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
 
-  const loadOverview = useCallback(async () => {
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
     try {
-      const response = await api.get("/headmaster/platform-activity");
-      const data = response.data || {};
-      setSummary(data.summary || {});
-      setRoleStats(data.role_wise_activity || []);
-      return [];
-    } catch (e) {
-      const errors = ["Activity summary: " + errorMessage(e)];
-      setError(errors.join(" | "));
-      return errors;
-    }
-  }, []);
+      const [overviewRes, countsRes, eventsRes] = await Promise.all([
+        api.get(`/headmaster/platform-activity?days=${days}&include_test_data=false`),
+        api.get(`/headmaster/platform-activity/user-counts?days=${days}`),
+        api.get(`/headmaster/platform-activity/recent-events?limit=100&days=${days}&include_test_data=false`),
+      ]);
+      const o = overviewRes.data || {};
+      setSummary(o.summary || {});
+      setTrend(rows(o, "daily_login_trend"));
+      setCounts(rows(countsRes.data, "counts"));
+      setEvents(rows(eventsRes.data, "events"));
+    } catch (e) { setError(e?.response?.data?.detail || e.message || "Unable to load platform activity"); }
+    finally { setLoading(false); }
+  }, [days]);
 
   const loadUsers = useCallback(async () => {
-    if (userRole === "all") {
-      setUsers([]);
-      return;
-    }
-
-    setUsersLoading(true);
+    setLoading(true); setError("");
     try {
-      const params = new URLSearchParams({ role: userRole, days: "7" });
-      if (["student", "parent"].includes(userRole) && className) {
-        params.set("class_name", className);
-      }
-      if (["student", "parent"].includes(userRole) && section) {
-        params.set("section", section);
-      }
+      const selectedRoles = role === "all" ? ROLES.filter(x => x.value !== "all") : ROLES.filter(x => x.value === role);
+      const results = await Promise.all(selectedRoles.map(async r => {
+        const endpoint = status === "inactive" ? "inactive-users" : "users";
+        const url = `/headmaster/platform-activity/${endpoint}?role=${r.value}&days=${days}`;
+        const response = await api.get(url);
+        return rows(response.data, "users").map(u => ({ ...u, role_name: u.role_name || r.label, _role: r.value }));
+      }));
+      const merged = results.flat();
+      setUsers(status === "active" ? merged.filter(u => Number(u.logins_in_period || 0) > 0) : merged);
+    } catch (e) { setError(e?.response?.data?.detail || e.message || "Unable to load users"); setUsers([]); }
+    finally { setLoading(false); }
+  }, [role, status, days]);
 
+  const openUserHistory = useCallback(async (user) => {
+    setSelectedUser(user);
+    setUserHistory([]);
+    setHistoryError("");
+    setHistoryLoading(true);
+
+    try {
+      const userRole = user._role || String(user.role_name || "").toLowerCase();
+      const activityUserId = user.activity_user_id || user.user_id;
       const response = await api.get(
-        `/headmaster/platform-activity/users?${params.toString()}`
+        `/headmaster/platform-activity/users/${encodeURIComponent(activityUserId)}/history?role=${encodeURIComponent(userRole)}&days=90`
       );
-      setUsers(getRows(response.data, "users"));
+      setUserHistory(rows(response.data, "history"));
     } catch (e) {
-      setError("Users: " + errorMessage(e));
-      setUsers([]);
+      setHistoryError(e?.response?.data?.detail || e.message || "Unable to load user history");
     } finally {
-      setUsersLoading(false);
-    }
-  }, [userRole, className, section]);
-
-  const loadRoleUserCounts = useCallback(async () => {
-    try {
-      const response = await api.get(
-        "/headmaster/platform-activity/user-counts?days=7"
-      );
-      setRoleUserCounts(getRows(response.data, "counts"));
-    } catch (e) {
-      setError("Role user counts: " + errorMessage(e));
+      setHistoryLoading(false);
     }
   }, []);
 
-  const loadInactive = useCallback(async () => {
-    setInactiveLoading(true);
-    try {
-      const params = new URLSearchParams({
-        role: inactiveRole,
-        days: inactiveDays,
-      });
-      if (["student", "parent"].includes(inactiveRole) && className) {
-        params.set("class_name", className);
-      }
-      if (["student", "parent"].includes(inactiveRole) && section) {
-        params.set("section", section);
-      }
-
-      const response = await api.get(
-        `/headmaster/platform-activity/inactive-users?${params.toString()}`
-      );
-      setInactiveUsers(getRows(response.data, "users"));
-    } catch (e) {
-      setError("Inactive users: " + errorMessage(e));
-      setInactiveUsers([]);
-    } finally {
-      setInactiveLoading(false);
-    }
-  }, [inactiveRole, inactiveDays, className, section]);
-
-  const loadRemainingOverview = useCallback(async () => {
-    const errors = [];
-
-    try {
-      const response = await api.get("/headmaster/platform-activity/classes");
-      setClasses(getRows(response.data, "classes"));
-    } catch (e) {
-      errors.push("Classes: " + errorMessage(e));
-    }
-
-    try {
-      const response = await api.get(
-        "/headmaster/platform-activity/recent-events?limit=20&days=7&include_test_data=false"
-      );
-      setEvents(getRows(response.data, "events"));
-    } catch (e) {
-      errors.push("Recent events: " + errorMessage(e));
-    }
-
-    try {
-      const response = await api.get(
-        `/headmaster/platform-activity/feature-usage?days=${featureDays}`
-      );
-      setFeatures(getRows(response.data, "features"));
-    } catch (e) {
-      errors.push("AI feature usage: " + errorMessage(e));
-    }
-
-    if (errors.length) {
-      setError((previous) =>
-        [previous, ...errors].filter(Boolean).join(" | ")
-      );
-    }
-  }, [featureDays]);
-
-  const loadDashboardSequence = useCallback(async () => {
-    setError("");
-    await loadOverview();
-    await loadUsers();
-    await loadRoleUserCounts();
-    await loadInactive();
-    await loadRemainingOverview();
-  }, [
-    loadOverview,
-    loadUsers,
-    loadRoleUserCounts,
-    loadInactive,
-    loadRemainingOverview,
-  ]);
-
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-
-    loadDashboardSequence().finally(() => {
-      if (alive) setLoading(false);
-    });
-
-    return () => {
-      alive = false;
-    };
-  }, [loadDashboardSequence]);
-
-  const refreshAll = async () => {
-    setRefreshing(true);
-    try {
-      await loadDashboardSequence();
-    } finally {
-      setRefreshing(false);
-    }
+  const closeUserHistory = () => {
+    setSelectedUser(null);
+    setUserHistory([]);
+    setHistoryError("");
   };
-  const classOptions = classes.map((item) => item.class_name).filter(Boolean);
-  const selectedClass = classes.find((item) => item.class_name === className);
-  const sectionOptions = selectedClass?.sections || [];
 
-  const displayedUsers = users.filter((user) =>
-    [user.full_name, user.user_id, user.role_name, user.class_name, user.section]
-      .some((value) => String(value || "").toLowerCase().includes(search.toLowerCase()))
-  );
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (tab === "users") loadUsers(); }, [tab, loadUsers]);
 
-  const displayedInactive = inactiveUsers.filter((user) =>
-    [user.full_name, user.user_id, user.role_name, user.class_name, user.section]
-      .some((value) => String(value || "").toLowerCase().includes(search.toLowerCase()))
-  );
+  const totalUsers = counts.reduce((n, x) => n + Number(x.total || 0), 0);
+  const activeUsers = counts.reduce((n, x) => n + Number(x.active || 0), 0);
+  const inactiveUsers = Math.max(0, totalUsers - activeUsers);
 
-  const displayedRoles = activeRole === "all"
-    ? roleStats
-    : roleStats.filter((item) =>
-        String(item.role_name || "").toLowerCase() === activeRole.toLowerCase()
-        || (activeRole === "faculty" && String(item.role_name || "").toLowerCase() === "teacher")
-      );
+  const chartData = useMemo(() => {
+    const sorted = [...trend].sort(
+      (a, b) => new Date(a.activity_date) - new Date(b.activity_date)
+    );
+    const max = Math.max(1, ...sorted.map(d => Number(d.login_count || 0)));
 
-  const totalLogins = summary.total_logins ?? summary.total_logins_count ?? 0;
-  const uniqueUsers = summary.unique_users ?? 0;
-  const pageViews = summary.total_page_views ?? 0;
-  const contentViews = summary.total_content_views ?? 0;
-    const pageUsage = Object.values(
-    events
-      .filter((event) => event.page_path)
-      .reduce((acc, event) => {
-        const path = event.page_path;
-        if (!acc[path]) {
-          acc[path] = {
-            page_path: path,
-            total_views: 0,
-            last_viewed: event.created_at,
-          };
-        }
-        acc[path].total_views += 1;
+    return sorted.map((d, i) => ({
+      ...d,
+      count: Number(d.login_count || 0),
+      x: sorted.length === 1 ? 450 : 65 + (i / (sorted.length - 1)) * 790,
+      y: 225 - (Number(d.login_count || 0) / max) * 180,
+      label: new Date(d.activity_date).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short"
+      })
+    }));
+  }, [trend]);
 
-        if (
-          event.created_at &&
-          (!acc[path].last_viewed ||
-            new Date(event.created_at) > new Date(acc[path].last_viewed))
-        ) {
-          acc[path].last_viewed = event.created_at;
-        }
+  const chartMax = Math.max(1, ...chartData.map(d => d.count));
+  const chartPath = chartData
+    .map((point, i) => `${i === 0 ? "M" : "L"} ${point.x} ${point.y}`)
+    .join(" ");
 
-        return acc;
-      }, {})
-  ).sort((a, b) => b.total_views - a.total_views);
+  const visibleUsers = useMemo(() => users.filter(u => [nameOf(u), u.user_id, u.role_name, u.class_name, u.section].some(v => String(v || "").toLowerCase().includes(search.toLowerCase()))), [users, search]);
 
-  return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.heading}>
-          <div className={styles.eyebrow}><Activity size={15} /> PLATFORM ANALYTICS</div>
-          <h1>Platform Activity</h1>
-          <p>Monitor platform engagement, user activity and AI feature usage.</p>
-        </div>
-        <button className={styles.refreshButton} onClick={refreshAll} disabled={refreshing}>
-          <RefreshCw size={16} className={refreshing ? styles.spin : ""} />
-          {refreshing ? "Refreshing..." : "Refresh data"}
-        </button>
-      </header>
+  return <main className={styles.page}>
+    <header className={styles.header}>
+      <div className={styles.heading}><div className={styles.eyebrow}><Activity size={15}/> PLATFORM ANALYTICS</div><h1>Platform Activity</h1><p>Monitor user logins and platform activity.</p></div>
+      <button className={styles.refreshButton} onClick={load} disabled={loading}><RefreshCw size={16}/> Refresh</button>
+    </header>
+    <nav className={styles.sectionTabs}>
+      {[ ["recent", "Recent Activity"], ["overview", "Overview"], ["users", "User Activity"] ].map(([id, label]) => <button key={id} className={`${styles.sectionTab} ${tab === id ? styles.sectionTabActive : ""}`} onClick={() => setTab(id)}>{label}</button>)}
+    </nav>
+    <div className={styles.filters}>
+      <div className={styles.filterField}><label>Period</label><div className={styles.selectWrap}><select value={days} onChange={e => setDays(e.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></div></div>
+    </div>
+    {error && <div className={styles.errorBanner}>{error}</div>}
 
-      {error && (
-        <div className={styles.errorBanner}>
-          <AlertCircle size={18} />
-          <span>{error}</span>
-          <button onClick={() => setError("")} aria-label="Dismiss error">ï¿½</button>
-        </div>
-      )}
-
-      {loading && <div className={styles.loadingBar}>Loading platform analytics...</div>}
-
-      <nav className={styles.sectionTabs} aria-label="Platform activity sections">
-        {[
-          ["recent", "Recent Activity"],
-          ["active", "Active Users"],
-          ["inactive", "Inactive Users"],
-          ["pages", "Page Usage"],
-          ["ai", "AI Features"],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={`${styles.sectionTab} ${activeSection === id ? styles.sectionTabActive : ""}`}
-            onClick={() => setActiveSection(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      {activeSection === "active" && (
+    {tab === "overview" && <>
       <section className={styles.kpiGrid}>
-        <Kpi icon={<LogIn />} label="Total Logins" value={totalLogins} tone="blue" />
-        <Kpi icon={<Users />} label="Unique Users" value={uniqueUsers} tone="violet" />
-        <Kpi icon={<Eye />} label="Page Views" value={pageViews} tone="cyan" />
-        <Kpi icon={<BookOpen />} label="Content Views" value={contentViews} tone="amber" />
+        <Kpi icon={<Users/>} label="Total Users" value={totalUsers}/>
+        <Kpi icon={<UserCheck/>} label="Active Users" value={activeUsers}/>
+        <Kpi icon={<UserX/>} label="Inactive Users" value={inactiveUsers}/>
       </section>
-      )}
-      {activeSection === "active" && (
       <section className={styles.panel}>
-        <div className={styles.panelHeading}>
-          <div>
-            <h2><LayoutDashboard size={19} /> Activity by Role</h2>
-            <p>Compare recorded platform activity across user roles.</p>
-          </div>
+        <div className={styles.panelHeading}><div><h2><Activity size={19}/> Daily Unique Login Users</h2><p>Distinct users who logged in each day.</p></div></div>
+        <div className={styles.dailyChart}>
+      {chartData.length ? (
+        <div className={styles.lineChartWrap}>
+          <svg className={styles.lineChartSvg} viewBox="0 0 900 285" role="img" aria-label="Daily unique login users line chart">
+            {[45, 135, 225].map((y, i) => (
+              <g key={y}>
+                <line x1="58" y1={y} x2="865" y2={y} className={styles.chartGridLine} />
+                <text x="45" y={y + 4} textAnchor="end" className={styles.chartAxisText}>
+                  {i === 0 ? chartMax : i === 1 ? Math.round(chartMax / 2) : 0}
+                </text>
+              </g>
+            ))}
+            <path d={chartPath} className={styles.chartLine} />
+            {chartData.map((point, i) => (
+              <g key={point.activity_date || i}>
+                <circle cx={point.x} cy={point.y} r="5" className={styles.chartPoint}>
+                  <title>{`${point.label}: ${point.count} users`}</title>
+                </circle>
+                <text x={point.x} y="253" textAnchor="middle" className={styles.chartAxisText}>
+                  {point.label}
+                </text>
+              </g>
+            ))}
+          </svg>
         </div>
-        <div className={styles.tabs}>
-          {roles.map((role) => (
-            <button
-              key={role.id}
-              className={`${styles.tab} ${activeRole === role.id ? styles.activeTab : ""}`}
-              onClick={() => setActiveRole(role.id)}
-            >
-              {role.label}
-            </button>
-          ))}
-        </div>
-        
-        <div className={styles.roleGrid}>
-          {roleUserCounts
-            .filter((item) => activeRole === "all" || item.role === activeRole)
-            .map((item) => {
-              const roleLabel =
-                roles.find((role) => role.id === item.role)?.label || item.role;
-
-              return (
-                <div className={styles.roleCard} key={item.role}>
-                  <div className={styles.roleCardTop}>
-                    <span className={styles.roleIcon}>
-                      <UserRound size={19} />
-                    </span>
-                    <span className={styles.roleName}>{roleLabel}</span>
-                  </div>
-
-                  <div className={styles.roleMetrics}>
-                    <div>
-                      <strong>{formatNumber(item.total)}</strong>
-                      <span>Total Users</span>
-                    </div>
-                    <div>
-                      <strong>{formatNumber(item.active)}</strong>
-                      <span>Active</span>
-                    </div>
-                    <div>
-                      <strong>{formatNumber(item.inactive)}</strong>
-                      <span>Inactive</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-          {!roleUserCounts.length && (
-            <Empty text="No user counts available." />
-          )}
-        </div>
-
-      </section>
+      ) : (
+        <div className={styles.empty}>No login data for this period.</div>
       )}
-
-      {activeSection === "active" && (
-      <section className={styles.panel}>
-        <div className={styles.panelHeading}>
-          <div>
-            <h2><Users size={19} /> User Activity</h2>
-            <p>Review users and their most recent recorded login.</p>
-          </div>
-        </div>
-
-        <div className={styles.filters}>
-          <div className={styles.filterField}>
-            <label htmlFor="userRole">Role</label>
-            <div className={styles.selectWrap}>
-              <select id="userRole" value={userRole} onChange={(e) => setUserRole(e.target.value)}>
-                <option value="student">Students</option>
-                <option value="parent">Parents</option>
-                <option value="faculty">Teachers</option>
-                <option value="headmaster">Headmaster</option>
-              </select>
-              <ChevronDown size={16} />
-            </div>
-          </div>
-
-          {["student", "parent"].includes(userRole) && (
-            <>
-              <div className={styles.filterField}>
-                <label htmlFor="classFilter">Class</label>
-                <div className={styles.selectWrap}>
-                  <select id="classFilter" value={className} onChange={(e) => {
-                    setClassName(e.target.value);
-                    setSection("");
-                  }}>
-                    <option value="">All classes</option>
-                    {classOptions.map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                  <ChevronDown size={16} />
-                </div>
-              </div>
-              <div className={styles.filterField}>
-                <label htmlFor="sectionFilter">Section</label>
-                <div className={styles.selectWrap}>
-                  <select id="sectionFilter" value={section} onChange={(e) => setSection(e.target.value)}>
-                    <option value="">All sections</option>
-                    {sectionOptions.map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                  <ChevronDown size={16} />
-                </div>
-              </div>
-            </>
-          )}
-
-          <div className={styles.searchField}>
-            <Search size={17} />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search users..." />
-          </div>
-        </div>
-
-        <DataTable
-          loading={usersLoading}
-          headers={["User", "Role", "Class", "Section", "Last login", "Logins (7 days)"]}
-          rows={displayedUsers.map((user) => [
-            <div className={styles.userCell} key="user">
-              <span className={styles.avatar}>{String(user.full_name || "?").trim().charAt(0).toUpperCase()}</span>
-              <div><strong>{user.full_name || "Unknown user"}</strong><small>ID: {user.user_id}</small></div>
-            </div>,
-            <span className={styles.pill} key="role">{user.role_name || userRole}</span>,
-            user.class_name || "-",
-            user.section || "-",
-            <span className={user.last_login ? "" : styles.muted} key="login">{formatDate(user.last_login)}</span>,
-            formatNumber(user.logins_in_period),
-          ])}
-          empty="No users match the selected filters."
-        />
-      </section>
-      )}
-
-      {activeSection === "inactive" && (
-      <section className={styles.panel}>
-        <div className={styles.panelHeading}>
-          <div>
-            <h2><Clock size={19} /> Inactive Users</h2>
-            <p>Users without a matching login record during the selected period.</p>
-          </div>
-          <span className={styles.subtleBadge}>{displayedInactive.length} users</span>
-        </div>
-
-        <div className={styles.filters}>
-          <div className={styles.filterField}>
-            <label htmlFor="inactiveRole">Role</label>
-            <div className={styles.selectWrap}>
-              <select id="inactiveRole" value={inactiveRole} onChange={(e) => setInactiveRole(e.target.value)}>
-                <option value="student">Students</option>
-                <option value="parent">Parents</option>
-                <option value="faculty">Teachers</option>
-                <option value="headmaster">Headmaster</option>
-              </select>
-              <ChevronDown size={16} />
-            </div>
-          </div>
-          <div className={styles.filterField}>
-            <label htmlFor="inactiveDays">Inactive period</label>
-            <div className={styles.selectWrap}>
-              <select id="inactiveDays" value={inactiveDays} onChange={(e) => setInactiveDays(e.target.value)}>
-                <option value="7">Last 7 days</option>
-                <option value="30">Last 30 days</option>
-                <option value="90">Last 90 days</option>
-              </select>
-              <ChevronDown size={16} />
-            </div>
-          </div>
-          {["student", "parent"].includes(inactiveRole) && (
-            <>
-              <div className={styles.filterField}>
-                <label htmlFor="inactiveClass">Class</label>
-                <div className={styles.selectWrap}>
-                  <select id="inactiveClass" value={className} onChange={(e) => {
-                    setClassName(e.target.value);
-                    setSection("");
-                  }}>
-                    <option value="">All classes</option>
-                    {classOptions.map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                  <ChevronDown size={16} />
-                </div>
-              </div>
-              <div className={styles.filterField}>
-                <label htmlFor="inactiveSection">Section</label>
-                <div className={styles.selectWrap}>
-                  <select id="inactiveSection" value={section} onChange={(e) => setSection(e.target.value)}>
-                    <option value="">All sections</option>
-                    {sectionOptions.map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                  <ChevronDown size={16} />
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
-        <DataTable
-          loading={inactiveLoading}
-          headers={["User", "Role", "Class", "Section", "Last login"]}
-          rows={displayedInactive.map((user) => [
-            <div className={styles.userCell} key="user">
-              <span className={styles.avatar}>{String(user.full_name || "?").trim().charAt(0).toUpperCase()}</span>
-              <div><strong>{user.full_name || "Unknown user"}</strong><small>ID: {user.user_id}</small></div>
-            </div>,
-            <span className={styles.pill} key="role">{user.role_name || inactiveRole}</span>,
-            user.class_name || "-",
-            user.section || "-",
-            <span className={styles.muted} key="login">{formatDate(user.last_login)}</span>,
-          ])}
-          empty="No inactive users found for these filters."
-        />
-      </section>
-      )}
-
-            {activeSection === "pages" && (
-        <section className={styles.panel}>
-          <div className={styles.panelHeading}>
-            <div>
-              <h2><Eye size={19} /> Page Usage</h2>
-              <p>Page-wise activity based on the recently recorded events.</p>
-            </div>
-            <span className={styles.subtleBadge}>
-              {pageUsage.length} pages
-            </span>
-          </div>
-
-          <div className={styles.featureSummary}>
-            <div>
-              <span>Total recorded page events</span>
-              <strong>
-                {formatNumber(
-                  pageUsage.reduce((sum, page) => sum + page.total_views, 0)
-                )}
-              </strong>
-            </div>
-            <div>
-              <span>Unique pages</span>
-              <strong>{formatNumber(pageUsage.length)}</strong>
-            </div>
-          </div>
-
-          <DataTable
-            headers={["Page path", "Recorded events", "Last activity"]}
-            rows={pageUsage.map((page) => [
-              <span className={styles.path} key="path">
-                {page.page_path}
-              </span>,
-              formatNumber(page.total_views),
-              formatDate(page.last_viewed),
-            ])}
-            empty="No page usage recorded in the recent events."
-          />
-
-          <p className={styles.note}>
-            Counts reflect only the recent events currently loaded by the API,
-            not the complete historical page-view total.
-          </p>
-        </section>
-      )}
-
-      {activeSection === "ai" && (
-      <section className={styles.panel}>
-        <div className={styles.panelHeading}>
-          <div>
-            <h2><Sparkles size={19} /> AI Feature Usage</h2>
-            <p>Recorded AI feature usage grouped by module and feature.</p>
-          </div>
-          <div className={styles.compactSelect}>
-            <select value={featureDays} onChange={(e) => setFeatureDays(e.target.value)} aria-label="Feature usage period">
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-              <option value="90">90 days</option>
-              <option value="365">365 days</option>
-            </select>
-          </div>
-        </div>
-        <div className={`${styles.featureSummary} ${styles.featureSummaryTwo}`}>
-          <div><span>Total usage</span><strong>{formatNumber(features.reduce((sum, f) => sum + Number(f.usage_count || 0), 0))}</strong></div>
-          <div><span>Feature combinations</span><strong>{formatNumber(features.length)}</strong></div>
-        </div>
-        <DataTable
-          headers={["Module", "Feature", "Usage count", "Unique users", "Last used"]}
-          rows={features
-            .filter((f) => !moduleName || f.module_name === moduleName)
-            .map((f) => [
-              f.module_name || "-",
-              <strong key="feature">{f.feature_used || "-"}</strong>,
-              formatNumber(f.usage_count),
-              formatNumber(f.unique_users),
-              formatDate(f.last_used_at),
-            ])}
-          empty="No AI feature usage found for this period."
-        />
-      </section>
-      )}
-
-
-      {activeSection === "recent" && (
-      <section className={styles.panel}>
-        <div className={styles.panelHeading}>
-          <div>
-            <h2><Activity size={19} /> Recent Activity</h2>
-            <p>Latest recorded login, page view and content view events.</p>
-          </div>
-          <span className={styles.subtleBadge}>Last 7 days - {events.length} events</span>
-        </div>
-        <DataTable
-          headers={["User Name", "Role", "Event", "Login method", "Page", "Date & time"]}
-          rows={events.map((event) => [
-            <strong key="id">{event.full_name || event.user_id || "Unknown user"}</strong>,
-            <span className={styles.pill} key="role">{event.role_name || "-"}</span>,
-            <span className={styles.eventType} key="type">{String(event.activity_type || "event").replaceAll("_", " ")}</span>,
-            event.login_method || "-",
-            <span className={styles.path} key="path">{event.page_path || "-"}</span>,
-            formatDate(event.created_at),
-          ])}
-          empty="No recent events recorded."
-        />
-        <p className={styles.note}>Recent events display the recorded user ID. Login logging and user identity mapping may need verification before interpreting missing activity as no login.</p>
-      </section>
-      )}
-
-      <footer className={styles.footer}>
-        <span><School size={15} /> SGS Headmaster Dashboard</span>
-        <span>Platform Activity ï¿½ Live API data</span>
-      </footer>
-    </main>
-  );
-}
-
-function Kpi({ icon, label, value, tone }) {
-  return (
-    <div className={styles.kpiCard}>
-      <span className={`${styles.kpiIcon} ${styles[tone]}`}>{icon}</span>
-      <div><span className={styles.kpiLabel}>{label}</span><strong className={styles.kpiValue}>{formatNumber(value)}</strong><span className={styles.kpiHint}>Recorded activity</span></div>
     </div>
-  );
-}
+  </section>
+    </>}
 
-function Empty({ text }) {
-  return <div className={styles.empty}><Activity size={22} /><span>{text}</span></div>;
-}
+    {tab === "users" && <section className={styles.panel}>
+      <div className={styles.panelHeading}><div><h2><Users size={19}/> User Activity</h2><p>Active means at least one login in the selected period.</p></div><span className={styles.subtleBadge}>{visibleUsers.length} users</span></div>
+      <div className={styles.filters}>
+        <div className={styles.filterField}><label>Status</label><div className={styles.selectWrap}><select value={status} onChange={e => setStatus(e.target.value)}><option value="all">All</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div></div>
+        <div className={styles.filterField}><label>Role</label><div className={styles.selectWrap}><select value={role} onChange={e => setRole(e.target.value)}>{ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}</select></div></div>
+        <div className={styles.searchField}><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, ID, role..."/></div>
+      </div>
+      <DataTable loading={loading} headers={["ID", "User", "Role", "Class", "Section", "Last login", "Logins"]} rows={visibleUsers.map(u => [u.user_id, <div className={styles.userNameCell}><button type="button" className={styles.userHistoryLink} onClick={() => openUserHistory(u)}>{nameOf(u)}</button></div>, u.role_name || "-", u.class_name || "-", u.section || "-", dateFmt(u.last_login), fmt(u.logins_in_period)])} empty="No users found for the selected filters."/>
+    </section>}
 
-function DataTable({ headers, rows, loading, empty }) {
-  return (
-    <div className={styles.tableScroll}>
-      <table className={styles.table}>
-        <thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}</tr></thead>
-        <tbody>
-          {loading ? (
-            <tr><td colSpan={headers.length} className={styles.tableMessage}>Loading data...</td></tr>
-          ) : rows.length ? rows.map((row, index) => (
-            <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>
-          )) : (
-            <tr><td colSpan={headers.length} className={styles.tableMessage}>{empty}</td></tr>
+    {tab === "recent" && <section className={styles.panel}>
+      <div className={styles.panelHeading}><div><h2><Clock size={19}/> Recent Activity</h2><p>Latest recorded logins and activity events.</p></div><span className={styles.subtleBadge}>{events.length} events</span></div>
+      <DataTable loading={loading} headers={["User Name", "Role", "Activity", "Login Method", "Page", "Date & Time"]} rows={events.map(e => [e.user_name || e.user_id || "Unknown user", e.role_name || "-", String(e.activity_type || "event").replaceAll("_", " "), e.login_method || "-", e.page_path || "-", dateFmt(e.created_at)])} empty="No recent activity recorded for this period."/>
+    </section>}
+    {selectedUser && <div className={styles.drawerBackdrop} onClick={closeUserHistory}>
+      <aside className={styles.historyDrawer} onClick={e => e.stopPropagation()}>
+        <div className={styles.drawerHeader}>
+          <div>
+            <span className={styles.drawerEyebrow}>USER ACTIVITY HISTORY</span>
+            <h2>{nameOf(selectedUser)}</h2>
+            <p>ID: {selectedUser.user_id} · {selectedUser.role_name || selectedUser._role}</p>
+          </div>
+          <button type="button" className={styles.drawerClose} onClick={closeUserHistory} aria-label="Close history">
+            <X size={20}/>
+          </button>
+        </div>
+
+        <div className={styles.drawerBody}>
+          {historyLoading ? (
+            <div className={styles.drawerEmpty}>Loading activity history...</div>
+          ) : historyError ? (
+            <div className={styles.drawerError}>{historyError}</div>
+          ) : userHistory.length === 0 ? (
+            <div className={styles.drawerEmpty}>No activity history found for this user in the last 90 days.</div>
+          ) : (
+            <div className={styles.historyTimeline}>
+              {userHistory.map((item, index) => (
+                <div className={styles.historyItem} key={item.id || item.activity_id || index}>
+                  <span className={styles.historyDot}/>
+                  <div className={styles.historyContent}>
+                    <strong>{String(item.activity_type || "Activity").replaceAll("_", " ")}</strong>
+                    <span>{item.login_method || "—"}</span>
+                    {item.page_path && <span>Page: {item.page_path}</span>}
+                    <time>{dateFmt(item.created_at)}</time>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
-        </tbody>
-      </table>
-    </div>
-  );
+        </div>
+      </aside>
+    </div>}
+
+    <footer className={styles.footer}><span><School size={15}/> SGS Headmaster Dashboard</span><span>Platform Activity Â· Live API data</span></footer>
+  </main>;
 }
+
+function Kpi({icon,label,value}) { return <div className={styles.kpiCard}><span className={`${styles.kpiIcon} ${styles.blue}`}>{icon}</span><div><span className={styles.kpiLabel}>{label}</span><strong className={styles.kpiValue}>{fmt(value)}</strong><span className={styles.kpiHint}>Selected period: login activity</span></div></div>; }
+function DataTable({headers,rows,loading,empty}) { return <div className={styles.tableScroll}><table className={styles.table}><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{loading ? <tr><td colSpan={headers.length} className={styles.tableMessage}>Loading data...</td></tr> : rows.length ? rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>) : <tr><td colSpan={headers.length} className={styles.tableMessage}>{empty}</td></tr>}</tbody></table></div>; }
+
+

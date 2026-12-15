@@ -104,13 +104,30 @@ export function DashboardProvider({ children }) {
 
     (async () => {
       const authenticatedProfile = getAuthenticatedProfile();
-      if (authenticatedProfile) setHeadmaster(authenticatedProfile);
+      let sessionProfile = null;
+
+      try {
+        const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+        const profileResponse = await fetch(`${basePath}/api/headmaster-profile`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (profileResponse.ok) {
+          sessionProfile = await profileResponse.json();
+          setHeadmaster(sessionProfile);
+        }
+      } catch (profileError) {
+        console.error("Headmaster profile fetch error:", profileError);
+}
 
       try {
         setLoading(true);
         setDashboardLoading(true);
         const res = await api.get("/dashboard/");
         const data = res.data || {};
+        console.log("JWT PROFILE:", authenticatedProfile);
+console.log("DASHBOARD HEADMASTER:", JSON.stringify(data.headmaster, null, 2));
+
         setDashboardSummary(data.summary || {});
 console.log("DASHBOARD SUMMARY:", data.summary);
         setPerformanceData(Array.isArray(data.performance) ? data.performance : []);
@@ -123,8 +140,8 @@ console.log("DASHBOARD SUMMARY:", data.summary);
             : {};
         setHeadmaster({
           ...apiProfile,
-          name: authenticatedProfile?.name || apiProfile.name || "",
-          role: authenticatedProfile?.role || apiProfile.role || "",
+          name: sessionProfile?.name || authenticatedProfile?.name || apiProfile.name || "",
+          role: sessionProfile?.role || authenticatedProfile?.role || apiProfile.role || "",
           email: authenticatedProfile?.email || apiProfile.email || "",
         });
 
@@ -358,4 +375,5 @@ export function useDashboard() {
   if (!context) throw new Error("useDashboard must be used within DashboardProvider");
   return context;
 }
+
 

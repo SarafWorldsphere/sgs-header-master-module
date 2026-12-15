@@ -1,3 +1,4 @@
+import os
 """
 The headmaster half of the login hand-off.
 
@@ -56,7 +57,7 @@ router = APIRouter()
 # The callback refuses a token whose lifetime is over 120 seconds. Half that
 # leaves room for clock skew between this host and the browser without ever
 # approaching the limit.
-TOKEN_TTL_SECONDS = 60
+TOKEN_TTL_SECONDS = int(os.getenv("SSO_HANDOFF_TOKEN_EXPIRE_SECONDS", "60"))
 
 
 class SsoTokenRequest(BaseModel):
@@ -81,25 +82,24 @@ def _sign(signing_input: str, secret: str) -> str:
     return _b64(hmac.new(secret.encode(), signing_input.encode(), hashlib.sha256).digest())
 
 
-def _mint(subject: str, tenant_id: str) -> str:
-    """An HS256 JWT shaped exactly as verifyHeadmasterSsoToken expects."""
+def _mint(subject: str, tenant_id: str, name: str) -> str:
+    """Create an HS256 JWT for Headmaster SSO."""
     now = int(datetime.now(timezone.utc).timestamp())
     header = _segment({"alg": "HS256", "typ": "JWT"})
     body = _segment({
         "sub": str(subject),
+        "name": str(name),
+        "full_name": str(name),
         "role": "Headmaster",
         "tenant_id": str(tenant_id),
         "iss": settings.SYLLABUS_PLANNER_SSO_ISSUER,
         "aud": settings.SYLLABUS_PLANNER_SSO_AUDIENCE,
         "iat": now,
         "exp": now + TOKEN_TTL_SECONDS,
-        # The callback requires a jti. It is what lets a replay be recognised
-        # later if anyone adds that check; it costs nothing to issue one now.
         "jti": str(uuid.uuid4()),
     })
     signing_input = f"{header}.{body}"
     return f"{signing_input}.{_sign(signing_input, settings.SYLLABUS_PLANNER_JWT_SECRET)}"
-
 
 @router.post("/sso-token")
 def sso_token(
@@ -183,6 +183,7 @@ def sso_token(
             SELECT u.user_id, u.full_name
               FROM public.users_masters u
              WHERE u.is_active = TRUE
+               AND LOWER(TRIM(COALESCE(u.role, ''))) = 'headmaster'
                AND (u.record_status IS NULL OR u.record_status = 'Active')
                AND (
                     (:email <> '' AND LOWER(u.email_id) = :email)
@@ -204,5 +205,12 @@ def sso_token(
         log.info("Headmaster SSO refused: no active account matched for this school")
         raise HTTPException(status_code=404, detail="No matching headmaster.")
 
-    token = _mint(subject=row["user_id"], tenant_id=school.tenant_id)
+    token = _mint(
+        subject=row["user_id"],
+        tenant_id=school.tenant_id,
+        name=row["full_name"] or "",
+    )
     return {"access_token": token}
+
+
+

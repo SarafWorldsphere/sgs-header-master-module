@@ -1,7 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 export const HEADMASTER_SSO_COOKIE_NAME = "headmaster_planner_session";
-export const HEADMASTER_SESSION_TTL_SECONDS = 900;
+export const JWT_EXPIRE_SECONDS = Number(process.env.JWT_EXPIRE_SECONDS || 900);
 const HEADMASTER_SESSION_ISSUER = "sgs-headmaster";
 const HEADMASTER_SESSION_AUDIENCE = "headmaster-dashboard";
 
@@ -13,46 +13,78 @@ function decodeJson(value) {
   return JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
 }
 
+
 export function verifyHeadmasterSsoToken(token, secret, issuer, audience) {
-  if (!token || !secret || !issuer || !audience) return null;
+  const fail = (reason) => {
+    console.error("[SSO VERIFY FAILED]", reason);
+    return null;
+  };
+
+  if (!token || !secret || !issuer || !audience) {
+    return fail("Missing token or configuration");
+  }
+
   const parts = token.split(".");
-  if (parts.length !== 3) return null;
+  if (parts.length !== 3) {
+    return fail("Invalid JWT structure");
+  }
 
   const [headerPart, payloadPart, signaturePart] = parts;
-  const signingInput = `${headerPart}.${payloadPart}`;
+
   try {
     const header = decodeJson(headerPart);
-    if (header.alg !== "HS256") return null;
 
-    const expected = createHmac("sha256", secret).update(signingInput).digest();
+    if (header.alg !== "HS256") {
+      return fail("Algorithm mismatch");
+    }
+
+    const expected = createHmac("sha256", secret)
+      .update(`${headerPart}.${payloadPart}`)
+      .digest();
+
     const actual = Buffer.from(signaturePart, "base64url");
-    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-      return null;
+
+    if (
+      actual.length !== expected.length ||
+      !timingSafeEqual(actual, expected)
+    ) {
+      return fail("Signature mismatch");
     }
 
     const payload = decodeJson(payloadPart);
-    if (!payload || typeof payload !== "object") return null;
+
+    if (!payload || typeof payload !== "object") {
+      return fail("Invalid payload");
+    }
+
     const now = Math.floor(Date.now() / 1000);
-    if (
-      payload.iss !== issuer ||
-      payload.aud !== audience ||
-      payload.role !== "Headmaster" ||
-      typeof payload.sub !== "string" ||
-      !payload.sub ||
-      typeof payload.tenant_id !== "string" ||
-      !payload.tenant_id ||
-      typeof payload.jti !== "string" ||
-      !payload.jti ||
-      !Number.isSafeInteger(payload.iat) ||
-      !Number.isSafeInteger(payload.exp) ||
-      payload.iat > now + 30 ||
-      payload.exp <= now ||
-      payload.exp <= payload.iat ||
-      payload.exp - payload.iat > 120
-    ) return null;
+
+    const checks = {
+      issuer: payload.iss === issuer,
+      audience: payload.aud === audience,
+      role: payload.role === "Headmaster",
+      subject: typeof payload.sub === "string" && !!payload.sub,
+      tenant: typeof payload.tenant_id === "string" && !!payload.tenant_id,
+      jti: typeof payload.jti === "string" && !!payload.jti,
+      issuedAt: Number.isSafeInteger(payload.iat),
+      expiresAt: Number.isSafeInteger(payload.exp),
+      futureIssued: payload.iat <= now + 30,
+      notExpired: payload.exp > now,
+      validExpiry: payload.exp > payload.iat,
+      maxLifetime: payload.exp - payload.iat <= 120,
+    };
+
+    const failed = Object.entries(checks)
+      .filter(([, passed]) => !passed)
+      .map(([name]) => name);
+
+    if (failed.length > 0) {
+      return fail(`Claim checks failed: ${failed.join(", ")}`);
+    }
 
     return {
       sub: payload.sub,
+      name: payload.name || payload.full_name || "",
       tenantId: payload.tenant_id,
       role: payload.role,
       issuer: payload.iss,
@@ -62,14 +94,15 @@ export function verifyHeadmasterSsoToken(token, secret, issuer, audience) {
       jti: payload.jti,
     };
   } catch {
-    return null;
+    return fail("JWT parsing or verification exception");
   }
 }
+
 
 export function headmasterCookieOptions(basePath, expiresAt) {
   const maxAge = Math.max(
     0,
-    Math.min(HEADMASTER_SESSION_TTL_SECONDS, expiresAt - Math.floor(Date.now() / 1000)),
+    Math.min(JWT_EXPIRE_SECONDS, expiresAt - Math.floor(Date.now() / 1000)),
   );
   return {
     httpOnly: true,
@@ -80,19 +113,21 @@ export function headmasterCookieOptions(basePath, expiresAt) {
   };
 }
 
-export function mintHeadmasterSessionToken({ sub, tenantId }, secret) {
+export function mintHeadmasterSessionToken({ sub, tenantId, name }, secret) {
   if (!sub || !tenantId || !secret) {
     throw new Error("The validated Headmaster identity is incomplete.");
   }
   const now = Math.floor(Date.now() / 1000);
   const payload = {
     sub: String(sub),
+    name: String(name || ""),
+    full_name: String(name || ""),
     role: "Headmaster",
     tenant_id: String(tenantId),
     iss: HEADMASTER_SESSION_ISSUER,
     aud: HEADMASTER_SESSION_AUDIENCE,
     iat: now,
-    exp: now + HEADMASTER_SESSION_TTL_SECONDS,
+    exp: now + JWT_EXPIRE_SECONDS,
     jti: randomUUID(),
   };
   const header = encodeJson({ alg: "HS256", typ: "JWT" });
@@ -136,11 +171,12 @@ export function verifyHeadmasterSessionToken(token, secret) {
       payload.iat > now + 30 ||
       payload.exp <= now ||
       payload.exp <= payload.iat ||
-      payload.exp - payload.iat > HEADMASTER_SESSION_TTL_SECONDS
+      payload.exp - payload.iat > JWT_EXPIRE_SECONDS
     ) return null;
 
     return {
       sub: payload.sub,
+      name: payload.name || payload.full_name || "",
       tenantId: payload.tenant_id,
       role: payload.role,
     };
@@ -167,7 +203,7 @@ export function mintPlannerToken({ sub, role, tenantId }, secret) {
     role: plannerRole,
     tenant_id: String(tenantId),
     iat: now,
-    exp: now + 120,
+    exp: now + JWT_EXPIRE_SECONDS,
   });
   const signingInput = `${header}.${payload}`;
   const signature = createHmac("sha256", secret)
@@ -214,3 +250,7 @@ export function allowedPlannerRequest(pathParts, method, searchParams, body) {
   }
   return false;
 }
+
+
+
+
