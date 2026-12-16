@@ -134,3 +134,74 @@
     word-break: break-word;
   }
 }
+
+
+/* Notification search */
+.searchToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  margin: 18px 0 20px;
+}
+
+.searchLabel {
+  color: #cbd5e1;
+  font-size: 15px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.searchInput {
+  box-sizing: border-box;
+  width: min(100%, 450px);
+  min-width: 0;
+  height: 54px;
+  padding: 0 16px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+}
+
+.searchInput::placeholder {
+  color: #aebbd0;
+}
+
+.searchInput:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+}
+
+@media (max-width: 640px) {
+  .searchToolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    margin: 14px 0 16px;
+  }
+
+  .searchLabel {
+    font-size: 14px;
+  }
+
+  .searchInput {
+    width: 100%;
+    height: 48px;
+  }
+
+  .mobileCard {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mobileDetails dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+

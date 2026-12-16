@@ -31,7 +31,7 @@ function number(value) {
 }
 
 function formatMetric(value, percentage = false) {
-  if (value === null || value === undefined) return "â€”";
+  if (value === null || value === undefined) return " - ";
   const text = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
   return percentage ? `${text}%` : text;
 }
@@ -590,7 +590,7 @@ export default function DashboardSection({
               <div className={styles.tableWrap}>
                 <table className={styles.supportTable}>
                   <thead><tr><th>Student Name</th><th>Admission No.</th><th>Roll No.</th><th>Section</th><th>Subject</th><th>Academic %</th></tr></thead>
-                  <tbody>{supportData.items.map((student) => <tr key={`${student.student_id}-${student.subject}`}><td>{student.student_name}</td><td>{student.admission_no || "â€”"}</td><td>{student.roll_no || "â€”"}</td><td>{student.section || "â€”"}</td><td>{student.subject || "â€”"}</td><td>{formatMetric(number(student.academic_percentage), true)}</td></tr>)}</tbody>
+                  <tbody>{supportData.items.map((student) => <tr key={`${student.student_id}-${student.subject}`}><td>{student.student_name}</td><td>{student.admission_no || " - "}</td><td>{student.roll_no || " - "}</td><td>{student.section || " - "}</td><td>{student.subject || " - "}</td><td>{formatMetric(number(student.academic_percentage), true)}</td></tr>)}</tbody>
                 </table>
               </div>
               <div className={styles.pagination}>
@@ -602,7 +602,7 @@ export default function DashboardSection({
           )}
         </section>
 
-        <section className={`${styles.panel} ${styles.fullWidth}`} aria-labelledby="alerts-title">
+        {/* <section className={`${styles.panel} ${styles.fullWidth}`} aria-labelledby="alerts-title">
           <div className={styles.panelHeader}>
             <div>
               <p className={styles.panelEyebrow}>SCHOOL-WIDE UPDATES</p>
@@ -629,7 +629,7 @@ export default function DashboardSection({
           ) : (
             <EmptyState icon={Bell}>There are no unread notification alerts.</EmptyState>
           )}
-        </section>
+        </section> */}
       </div>
     </main>
   );
