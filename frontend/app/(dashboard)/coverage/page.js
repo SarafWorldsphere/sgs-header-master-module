@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DailyLog } from "../../../components/DailyLog";
 import { useDashboard } from "@/components/DashboardContext";
 import styles from "./page.module.css";
 
@@ -14,6 +15,9 @@ export default function CoveragePage() {
   const [selectedDetail, setSelectedDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  // The row the popup is about, and which topic's daily log is open (null = all topics).
+  const [detailItem, setDetailItem] = useState(null);
+  const [logPlanId, setLogPlanId] = useState(null);
 
   const fetchCoverage = useCallback(async (signal) => {
     setLoading(true);
@@ -52,6 +56,8 @@ export default function CoveragePage() {
     setSelectedDetail(null);
     setDetailError("");
     setDetailLoading(true);
+    setDetailItem(item);
+    setLogPlanId(null);
 
     try {
       const params = new URLSearchParams({
@@ -462,6 +468,7 @@ export default function CoveragePage() {
                           <th>Periods Used</th>
                           <th>Status</th>
                           <th>Last Taught</th>
+                          <th>Daily log</th>
                         </tr>
                       </thead>
 
@@ -476,6 +483,13 @@ export default function CoveragePage() {
                               {topic.last_taught_on ||
                                 "Not yet taught"}
                             </td>
+                            <td>
+                              <button type="button"
+                                onClick={() => setLogPlanId(logPlanId === topic.plan_id ? null : topic.plan_id)}
+                                style={{ color: "#818CF8", fontWeight: 600, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+                                {logPlanId === topic.plan_id ? "Show all" : "View"}
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -485,6 +499,30 @@ export default function CoveragePage() {
                   <div className={styles.message}>
                     No topic details found.
                   </div>
+                )}
+
+                {detailItem && (
+                  <>
+                    <h3 className={styles.topicHeading}>
+                      Daily Marking log
+                      {logPlanId != null && (
+                        <span style={{ fontWeight: 400, fontSize: 13, color: "#64748B" }}>
+                          {" "}— {selectedDetail.topics?.find((t) => t.plan_id === logPlanId)?.topic_name}
+                          {" "}<button type="button" onClick={() => setLogPlanId(null)}
+                            style={{ color: "#818CF8", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+                            (show all topics)
+                          </button>
+                        </span>
+                      )}
+                    </h3>
+                    <DailyLog
+                      classId={detailItem.class_id}
+                      subjectId={detailItem.subject_id}
+                      teacherId={detailItem.teacher_id}
+                      planId={logPlanId}
+                      showTopic={logPlanId == null}
+                    />
+                  </>
                 )}
               </>
             )}

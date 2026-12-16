@@ -19,6 +19,7 @@
  */
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { DailyLogModal } from "../../../components/DailyLog";
 import api from "@/services/api";
 import styles from "./page.module.css";
 
@@ -60,6 +61,8 @@ export default function CompletionPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState({});
+  // The chapter whose Daily Marking log popup is open.
+  const [logFor, setLogFor] = useState(null);
 
   // Classes come from the headmaster API, the same list the other screens use.
   useEffect(() => {
@@ -313,6 +316,7 @@ export default function CompletionPage() {
                                   <th>Target</th>
                                   <th>Sub-topics</th>
                                   <th>State</th>
+                                  <th>Daily log</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -352,6 +356,20 @@ export default function CompletionPage() {
                                         <span className={styles.muted}>In progress</span>
                                       )}
                                     </td>
+                                    <td>
+                                      <button type="button"
+                                        onClick={() => setLogFor({
+                                          subjectId: s.subject_id,
+                                          planId: c.plan_id,
+                                          title: c.topic_name,
+                                          subtitle: `${s.subject_name || `Subject ${s.subject_id}`} · ${
+                                            classes.find((k) => String(k.class_id) === String(classId))?.class_name || ""}${
+                                            (() => { const k = classes.find((x) => String(x.class_id) === String(classId)); return k?.section_name ? ` – ${k.section_name}` : ""; })()}`,
+                                        })}
+                                        style={{ color: "#818CF8", fontWeight: 600, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+                                        View
+                                      </button>
+                                    </td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -366,6 +384,19 @@ export default function CompletionPage() {
             </table>
           </div>
         </>
+      )}
+
+      {logFor && (
+        <DailyLogModal
+          title={logFor.title}
+          subtitle={logFor.subtitle}
+          onClose={() => setLogFor(null)}
+          classId={classId}
+          subjectId={logFor.subjectId}
+          planId={logFor.planId}
+          showTopic={false}
+          showTeacher
+        />
       )}
     </div>
   );

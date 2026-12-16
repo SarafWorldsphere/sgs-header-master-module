@@ -93,6 +93,7 @@ export function DashboardProvider({ children }) {
       functions: "functions",
       coverage: "coverage",
       "teacher-alerts": "teacherAlerts",
+      "marking-corrections": "markingCorrections",
       "platform-activity": "platformActivity",
     };
     return map[segment] || "dashboard";

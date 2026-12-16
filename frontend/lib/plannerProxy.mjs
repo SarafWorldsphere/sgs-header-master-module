@@ -225,6 +225,16 @@ export function allowedPlannerRequest(pathParts, method, searchParams, body) {
       && (!searchParams.has("block_id") || /^\d+$/.test(searchParams.get("block_id")));
   }
 
+  // The Daily Marking entries behind a coverage figure. Read-only; every id is
+  // a number except teacher_id, which can be a staff code like "T1002".
+  if (method === "GET" && path === "/coverage/log") {
+    if (!/^\d+$/.test(searchParams.get("class_id") || "")) return false;
+    if (!/^\d+$/.test(searchParams.get("subject_id") || "")) return false;
+    if (searchParams.has("plan_id") && !/^\d+$/.test(searchParams.get("plan_id"))) return false;
+    if (searchParams.has("teacher_id") && !/^[\w-]{1,50}$/.test(searchParams.get("teacher_id"))) return false;
+    return true;
+  }
+
   if (method === "GET" && path === "/coverage/completion") {
     // class_id is required and must be a number: the report is per class, and
     // an unchecked value would reach the planner's query as-is.
@@ -247,6 +257,19 @@ export function allowedPlannerRequest(pathParts, method, searchParams, body) {
       && typeof body === "object"
       && ["open", "acknowledged", "closed"].includes(body.status)
       && (body.closed_reason === undefined || typeof body.closed_reason === "string");
+  }
+
+  // Daily Marking correction requests: list them, approve or reject one.
+  if (method === "GET" && path === "/marking-corrections") {
+    return !searchParams.has("status")
+      || ["pending", "approved", "rejected"].includes(searchParams.get("status"));
+  }
+  if (method === "PATCH" && /^\/marking-corrections\/\d+$/.test(path)) {
+    return body
+      && typeof body === "object"
+      && ["approved", "rejected"].includes(body.status)
+      && (body.note === undefined || body.note === null
+          || (typeof body.note === "string" && body.note.length <= 300));
   }
   return false;
 }
