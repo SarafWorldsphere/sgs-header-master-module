@@ -185,7 +185,7 @@ const [expandedSubjectRows, setExpandedSubjectRows] = useState({});
       ...new Set(
         classes
           .filter((item) => String(item.class_id) === selectedClass)
-          .map((item) => String(item.section_name || "").trim())
+          .flatMap((item) => String(item.section_name || "").split(",").map((name) => name.trim()))
           .filter(Boolean)
       ),
     ],

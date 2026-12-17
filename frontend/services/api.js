@@ -8,6 +8,8 @@ const api = axios.create({
   timeout: 30000,
 });
 
+let isRedirecting = false;
+
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
     const token = localStorage.getItem("token");
@@ -15,6 +17,35 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// Automatically logout when JWT expires
+export const handleUnauthorized = (error) => {
+  if (
+    error.response?.status === 401 &&
+    typeof window !== "undefined" &&
+    !isRedirecting
+  ) {
+    isRedirecting = true;
+
+    localStorage.removeItem("token");
+    localStorage.removeItem("role");
+    sessionStorage.clear();
+
+    document.cookie =
+      "sgs_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC";
+
+    window.location.replace(
+      process.env.NEXT_PUBLIC_LOGOUT_URL || "/"
+    );
+  }
+
+  return Promise.reject(error);
+};
+
+api.interceptors.response.use(
+  (response) => response,
+  handleUnauthorized
+);
 
 export const getSchoolDetails = async () => {
   const response = await api.get("/school");
