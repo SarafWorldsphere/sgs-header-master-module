@@ -205,7 +205,7 @@ export default function AcademicAnalytics({
         ...new Set(
           classMaster
             .filter((item) => item.class_name === selectedClass)
-            .map((item) => item.section_name)
+            .flatMap((item) => String(item.section_name || "").split(",").map((name) => name.trim()))
             .filter(Boolean)
         ),
       ].sort(),

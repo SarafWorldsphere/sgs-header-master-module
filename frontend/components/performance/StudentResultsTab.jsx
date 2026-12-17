@@ -57,7 +57,7 @@ export default function StudentResultsTab({ teacherMaster = [] }) {
     return [...new Set(
       assignments
         .filter((item) => String(item.class_id) === String(classId))
-        .map((item) => item.section)
+        .flatMap((item) => String(item.section || "").split(",").map((name) => name.trim()))
         .filter(Boolean)
     )].sort();
   }, [assignments, classId]);

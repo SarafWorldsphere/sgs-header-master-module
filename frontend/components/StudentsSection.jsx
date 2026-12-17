@@ -219,7 +219,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
             (item) =>
               !selectedClass || String(item.class_id) === selectedClass,
           )
-          .map((item) => String(item.section_name || "").trim())
+          .flatMap((item) => String(item.section_name || "").split(",").map((name) => name.trim()))
           .filter(Boolean),
       ),
     ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
@@ -416,7 +416,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
         </header>
         <div className={styles.loadingPanel} role="status">
           <span className={styles.spinner} />
-          <span>Loading active student recordsâ€¦</span>
+          <span>Loading active student records..</span>
         </div>
       </main>
     );
@@ -456,7 +456,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
               onClick={() => setSearchValue("")}
               aria-label="Clear search"
             >
-              Ã—
+             x 
             </button>
           )}
         </div>
@@ -472,7 +472,7 @@ export default function StudentsSection({ students = [], loaded = false }) {
             }}
           >
             <option value="">
-              {classesLoading ? "Loading classesâ€¦" : "All classes"}
+              {classesLoading ? "Loading classes.." : "All classes"}
             </option>
             {classOptions.map((item) => (
               <option key={item.id} value={item.id}>
