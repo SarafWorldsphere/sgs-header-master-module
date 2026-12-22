@@ -125,9 +125,11 @@ export default function PlatformActivityPage() {
   const [userPage, setUserPage] = useState(1);
   const [recentPage, setRecentPage] = useState(1);
   const [userTotals, setUserTotals] = useState({ active: 0, inactive: 0 });
+  const [globalTotals, setGlobalTotals] = useState({ total: 0, active: 0, inactive: 0 });
   const [recentTotal, setRecentTotal] = useState(0);
   const pageSize = 20;
   const [classes, setClasses] = useState([]);
+  const [roles, setRoles] = useState([]);
   const [users, setUsers] = useState([]);
   const [inactiveUsers, setInactiveUsers] = useState([]);
   const [events, setEvents] = useState([]);
@@ -154,60 +156,98 @@ export default function PlatformActivityPage() {
       .then((response) => setClasses(getRows(response.data, "classes")))
       .catch((e) => setError("Class options: " + errorMessage(e)));
   }, []);
+  useEffect(() => {
+    api.get("/headmaster/platform-activity/roles")
+      .then((response) => {
+        setRoles(getRows(response.data, "roles"));
+      })
+      .catch((e) => {
+        setError("Role options: " + errorMessage(e));
+      });
+  }, []);
+
+  const fetchAllUserPages = useCallback(async (endpoint) => {
+    const allRows = [];
+    let offset = 0;
+
+    while (true) {
+      const params = new URLSearchParams({
+        role: userRole,
+        days: activityDays,
+        limit: "100",
+        offset: String(offset),
+        search,
+      });
+
+      if (className) params.set("class_name", className);
+      if (section) params.set("section", section);
+
+      const response = await api.get(
+        `/headmaster/platform-activity/${endpoint}?${params.toString()}`
+      );
+      const rows = getRows(response.data, "users");
+      if (!rows.length) break;
+
+      allRows.push(...rows);
+      offset += 100;
+
+      // Safety guard against an unexpectedly non-paginating API.
+      if (offset > 20000) {
+        throw new Error("User list pagination exceeded the safety limit.");
+      }
+    }
+
+    return allRows;
+  }, [userRole, activityDays, search, className, section]);
 
   const loadUsers = useCallback(async () => {
     setUsersLoading(true);
     try {
-      const params = new URLSearchParams({ role: userRole, days: activityDays, limit: String(pageSize), offset: String((userPage - 1) * pageSize), search });
-      if (userRole === "student" && className) {
-        params.set("class_name", className);
-      }
-      if (userRole === "student" && section) {
-        params.set("section", section);
-      }
-
-      const response = await api.get(
-        `/headmaster/platform-activity/users?${params.toString()}`
-      );
-      setUsers(getRows(response.data, "users"));
-      setUserTotals((current) => ({ ...current, active: Number(response.data?.total_count || 0) }));
+      const rows = await fetchAllUserPages("users");
+      setUsers(rows);
     } catch (e) {
       setError("Users: " + errorMessage(e));
       setUsers([]);
     } finally {
       setUsersLoading(false);
     }
-  }, [userRole, className, section, activityDays, userPage, search]);
+  }, [fetchAllUserPages]);
 
   const loadInactive = useCallback(async () => {
     setInactiveLoading(true);
     try {
-      const params = new URLSearchParams({
-        role: userRole,
-        days: activityDays,
-        limit: String(pageSize),
-        offset: String((userPage - 1) * pageSize),
-        search,
-      });
-      if (userRole === "student" && className) {
-        params.set("class_name", className);
-      }
-      if (userRole === "student" && section) {
-        params.set("section", section);
-      }
-
-      const response = await api.get(
-        `/headmaster/platform-activity/inactive-users?${params.toString()}`
-      );
-      setInactiveUsers(getRows(response.data, "users"));
-      setUserTotals((current) => ({ ...current, inactive: Number(response.data?.total_count || 0) }));
+      const rows = await fetchAllUserPages("inactive-users");
+      setInactiveUsers(rows);
     } catch (e) {
       setError("Inactive users: " + errorMessage(e));
       setInactiveUsers([]);
     } finally {
       setInactiveLoading(false);
     }
-  }, [userRole, activityDays, className, section, userPage, search]);
+  }, [fetchAllUserPages]);
+
+    const loadGlobalUserCounts = useCallback(async () => {
+    try {
+      const response = await api.get(
+        `/headmaster/platform-activity/user-counts?days=${activityDays}`
+      );
+
+      const counts = getRows(response.data, "counts");
+
+      const totals = counts.reduce(
+        (result, item) => ({
+          total: result.total + Number(item.total || 0),
+          active: result.active + Number(item.active || 0),
+          inactive: result.inactive + Number(item.inactive || 0),
+        }),
+        { total: 0, active: 0, inactive: 0 }
+      );
+
+      setGlobalTotals(totals);
+    } catch (e) {
+      setError("Global user counts: " + errorMessage(e));
+    }
+  }, [activityDays]);
 
   const loadDashboardSequence = useCallback(async () => {
     setError("");
@@ -230,6 +270,7 @@ export default function PlatformActivityPage() {
       setError("Login trend: " + errorMessage(e));
     }
 
+
   // 2. Remaining dashboard APIs
     await loadUsers();
     await loadInactive();
@@ -240,6 +281,9 @@ export default function PlatformActivityPage() {
     userPage,
     recentPage,
   ]);
+   useEffect(() => {
+    loadGlobalUserCounts();
+  }, [loadGlobalUserCounts]);
 
   useEffect(() => {
     let alive = true;
@@ -262,7 +306,10 @@ export default function PlatformActivityPage() {
   const refreshAll = async () => {
     setRefreshing(true);
     try {
-      await loadDashboardSequence();
+      await Promise.all([
+        loadDashboardSequence(),
+        loadGlobalUserCounts(),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -271,17 +318,34 @@ export default function PlatformActivityPage() {
   const selectedClass = classes.find((item) => item.class_name === className);
   const sectionOptions = selectedClass?.sections || [];
 
+  // Determine status from login count and deduplicate across both API results.
   const baseUsers = Array.from(new Map(
-    [...users.map((user) => ({ ...user, status: "Active" })), ...inactiveUsers.map((user) => ({ ...user, status: "Inactive" }))]
-      .map((user) => [`${user.role_name || userRole}:${user.user_id}`, user])
+    [...inactiveUsers, ...users].map((user) => [
+      `${String(user.role_name || userRole).toLowerCase()}:${user.user_id}`,
+      {
+        ...user,
+        status: Number(user.logins_in_period || 0) > 0 ? "Active" : "Inactive",
+      },
+    ])
   ).values());
   const searchedUsers = baseUsers.filter((user) =>
     [user.full_name, user.user_id, user.role_name, user.class_name, user.section, user.linked_students, user.assigned_classes, user.assigned_sections]
       .some((value) => String(value || "").toLowerCase().includes(search.toLowerCase()))
   );
-  const displayedUsers = searchedUsers.filter((user) =>
-    kpiFilter === "all" || user.status.toLowerCase() === kpiFilter
-  ).slice(0, pageSize);
+  const filteredUsers = searchedUsers
+    .filter((user) => kpiFilter === "all" || user.status.toLowerCase() === kpiFilter)
+    .filter((user) =>
+      [user.full_name, user.user_id, user.role_name].some((value) =>
+        String(value || "").toLowerCase().includes(search.toLowerCase())
+      )
+    );
+
+  const displayedUsers = filteredUsers.slice(
+    (userPage - 1) * pageSize,
+    userPage * pageSize
+  );
+
+  const activityListTotal = filteredUsers.length;
 
   const openHistory = async (user) => {
     const historyRole = String(user.role_name || userRole).toLowerCase() === "faculty"
@@ -319,11 +383,7 @@ export default function PlatformActivityPage() {
   );
   const loginCell = (user) => <span className={user.last_login ? "" : styles.muted}>{formatDate(user.last_login)}</span>;
 
-  const totals = {
-    total: userTotals.active + userTotals.inactive,
-    active: userTotals.active,
-    inactive: userTotals.inactive,
-  };
+  const totals = globalTotals;
 
   const roleTable = {
     student: {
@@ -342,12 +402,19 @@ export default function PlatformActivityPage() {
       headers: ["User", "Last Login", "Logins"],
       cells: (user) => [userCell(user), loginCell(user), user.logins_in_period ?? 0],
     },
+    admin: {
+      headers: ["User", "Last Login", "Logins"],
+      cells: (user) => [userCell(user), loginCell(user), user.logins_in_period ?? 0],
+    },
     all: {
       headers: ["User", "Role", "Status", "Last Login", "Logins"],
       cells: (user) => [userCell(user), user.role_name || "-", user.status, loginCell(user), user.logins_in_period ?? 0],
     },
   };
-  const currentTable = roleTable[userRole] || roleTable.student;
+  const normalizedRoleKey = String(userRole || "student").toLowerCase();
+  const currentTable = roleTable[
+    normalizedRoleKey === "teacher" ? "faculty" : normalizedRoleKey
+  ] || roleTable.student;
   const uniqueLoginData = dailyTrend.map((item) => ({
     ...item,
     unique_users: Number(item.login_count || 0),
@@ -384,8 +451,17 @@ export default function PlatformActivityPage() {
           </button>
         ))}
       </nav>
-
+        
+      <div className={styles.periodControl}>
+        <label htmlFor="activityDays">Activity period</label>
+        <select id="activityDays" value={activityDays} onChange={(e) => setActivityDays(e.target.value)}>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+        </select>
+      </div>  
       {activeSection === "recent" && <section className={styles.panel}>
+        
         <div className={styles.panelHeading}>
           <div>
             <h2><Activity size={19} /> Recent Activity</h2>
@@ -407,14 +483,8 @@ export default function PlatformActivityPage() {
         <Pagination page={recentPage} total={recentTotal} pageSize={pageSize} onPageChange={setRecentPage} />
       </section>}
 
-      <div className={styles.periodControl}>
-        <label htmlFor="activityDays">Activity period</label>
-        <select id="activityDays" value={activityDays} onChange={(e) => setActivityDays(e.target.value)}>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-          <option value="90">Last 90 days</option>
-        </select>
-      </div>
+      
+      
       {activeSection === "overview" && <>
       <section className={styles.kpiGrid}>
         <Kpi icon={<Users />} label="Total Users" value={totals.total} tone="blue" active={kpiFilter === "all"} onClick={() => { setKpiFilter("all"); setActiveSection("users"); }} />
@@ -451,6 +521,9 @@ export default function PlatformActivityPage() {
             <h2><Users size={19} /> User Activity</h2>
             <p>Review users and their most recent recorded login.</p>
           </div>
+          <span style={{ marginLeft: "auto", fontWeight: 700, whiteSpace: "nowrap" }}>
+            Total Users: {filteredUsers.length}
+          </span>
         </div>
 
         <div className={styles.filters}>
@@ -468,12 +541,18 @@ export default function PlatformActivityPage() {
           <div className={styles.filterField}>
             <label htmlFor="userRole">Role</label>
             <div className={styles.selectWrap}>
-              <select id="userRole" value={userRole} onChange={(e) => setUserRole(e.target.value)}>
+              <select
+                id="userRole"
+                value={userRole}
+                onChange={(e) => setUserRole(e.target.value)}
+              >
                 <option value="all">All Roles</option>
-                <option value="student">Students</option>
-                <option value="parent">Parents</option>
-                <option value="faculty">Teachers</option>
-                <option value="headmaster">Headmaster</option>
+
+                {roles.map((role) => (
+                  <option key={role.role_id} value={role.role_name}>
+                    {role.role_name.charAt(0).toUpperCase() + role.role_name.slice(1)}
+                  </option>
+                ))}
               </select>
               <ChevronDown size={16} />
             </div>
@@ -519,7 +598,7 @@ export default function PlatformActivityPage() {
           rows={displayedUsers.map((user) => currentTable.cells(user))}
           empty="No users match the selected filters."
         />
-        <Pagination page={userPage} total={kpiFilter === "active" ? userTotals.active : kpiFilter === "inactive" ? userTotals.inactive : userTotals.active + userTotals.inactive} pageSize={pageSize} onPageChange={setUserPage} />
+        <Pagination page={userPage} total={activityListTotal} pageSize={pageSize} onPageChange={setUserPage} />
       </section>
       }
 
@@ -561,7 +640,7 @@ export default function PlatformActivityPage() {
 
       <footer className={styles.footer}>
         <span><School size={15} /> SGS Headmaster Dashboard</span>
-        <span>Platform Activity ï¿½ Live API data</span>
+        <span>Platform Activity - Live API data</span>
       </footer>
         </main>
   );

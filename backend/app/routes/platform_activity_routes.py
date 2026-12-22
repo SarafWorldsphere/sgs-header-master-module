@@ -184,6 +184,43 @@ def get_platform_activity_classes(
         )
 
 
+
+# ==================================================
+# PLATFORM ACTIVITY - ROLE DROPDOWN
+# ==================================================
+@router.get("/platform-activity/roles")
+def get_platform_activity_roles(
+    db: Session = Depends(get_db)
+):
+    try:
+        rows = db.execute(text("""
+            SELECT
+                role_id,
+                role_name
+            FROM public.sgs_role_response
+            WHERE record_status = 'Active'
+              AND NULLIF(TRIM(role_name), '') IS NOT NULL
+            ORDER BY role_id
+        """)).mappings().all()
+
+        return {
+            "success": True,
+            "roles": [
+                {
+                    "role_id": row["role_id"],
+                    "role_name": row["role_name"]
+                }
+                for row in rows
+            ]
+        }
+
+    except Exception as e:
+        print(f"[Platform Activity Roles] Error: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to fetch platform activity roles"
+        )
+
 # ==================================================
 # PLATFORM ACTIVITY - ROLE-WISE USERS
 # ==================================================
@@ -210,6 +247,7 @@ def get_platform_activity_users(
             "faculty",
             "teacher",
             "headmaster",
+            "admin",
             "all"
         }:
             raise HTTPException(
@@ -220,7 +258,7 @@ def get_platform_activity_users(
         if normalized_role == "all":
             combined = []
             total_count = 0
-            for child_role in ("student", "parent", "faculty", "headmaster"):
+            for child_role in ("student", "parent", "faculty", "headmaster", "admin"):
                 result = get_platform_activity_users(
                     role=child_role,
                     class_name=class_name,
@@ -432,7 +470,6 @@ def get_platform_activity_users(
             """
 
         else:
-
             sql = """
                 SELECT
                     u.user_id::text AS user_id,
@@ -440,43 +477,49 @@ def get_platform_activity_users(
                     r.role_name,
                     NULL::text AS assigned_classes,
                     NULL::text AS assigned_sections,
-
                     (
                         SELECT MAX(l.created_at)
                         FROM public.sgs_user_activity_logs l
                         WHERE l.user_id = u.user_id::text
-                          AND LOWER(l.user_role) = 'headmaster'
+                          AND LOWER(BTRIM(l.user_role)) =
+                              CASE WHEN :normalized_role = 'admin'
+                                   THEN 'school admin'
+                                   ELSE :normalized_role END
                           AND LOWER(l.activity_type) = 'login'
                     ) AS last_login,
-
                     (
                         SELECT COUNT(*)
                         FROM public.sgs_user_activity_logs l
                         WHERE l.user_id = u.user_id::text
-                          AND LOWER(l.user_role) = 'headmaster'
+                          AND LOWER(BTRIM(l.user_role)) =
+                              CASE WHEN :normalized_role = 'admin'
+                                   THEN 'school admin'
+                                   ELSE :normalized_role END
                           AND LOWER(l.activity_type) = 'login'
                           AND l.created_at >= NOW()
                               - make_interval(days => :days)
                     ) AS logins_in_period
-
                 FROM public.sgs_users_masters u
-
                 JOIN public.sgs_role_response r
                     ON r.role_id = u.role_id
-
-                WHERE LOWER(r.role_name) = 'headmaster'
+                WHERE LOWER(BTRIM(r.role_name)) = :normalized_role
                   AND u.is_active = TRUE
                   AND u.record_status = 'Active'
-                  AND EXISTS (
-                    SELECT 1
-                    FROM public.sgs_user_activity_logs l
-                    WHERE l.user_id = u.user_id::text
-                      AND LOWER(l.user_role) = 'headmaster'
-                      AND LOWER(l.activity_type) = 'login'
-                      AND l.created_at >= NOW()
-                          - make_interval(days => :days)
+                  AND (
+                    :normalized_role = 'admin'
+                    OR EXISTS (
+                        SELECT 1
+                        FROM public.sgs_user_activity_logs l
+                        WHERE l.user_id = u.user_id::text
+                          AND LOWER(BTRIM(l.user_role)) =
+                              CASE WHEN :normalized_role = 'admin'
+                                   THEN 'school admin'
+                                   ELSE :normalized_role END
+                          AND LOWER(l.activity_type) = 'login'
+                          AND l.created_at >= NOW()
+                              - make_interval(days => :days)
+                    )
                   )
-
                 ORDER BY u.full_name
             """
 
@@ -487,6 +530,7 @@ def get_platform_activity_users(
                 "class_name": class_name,
                 "section": section,
                 "days": days,
+                "normalized_role": normalized_role,
                 "limit": limit,
                 "offset": offset,
                 "search": search.strip() if search else None,
@@ -602,6 +646,22 @@ def get_platform_user_history(
                 LIMIT 1
             """,
         },
+        "admin": {
+            "profile_sql": """
+                SELECT u.user_id::text AS user_id, u.full_name,
+                       r.role_name,
+                       NULL::text AS class_name, NULL::text AS section,
+                       u.user_id::text AS log_user_id,
+                       'school admin' AS log_role
+                FROM public.sgs_users_masters u
+                JOIN public.sgs_role_response r ON r.role_id = u.role_id
+                WHERE u.user_id::text = :user_id
+                  AND LOWER(BTRIM(r.role_name)) = 'admin'
+                  AND u.is_active = TRUE
+                  AND LOWER(BTRIM(u.record_status)) = 'active'
+                LIMIT 1
+            """,
+        },
     }
 
     config = role_config.get(normalized_role)
@@ -622,7 +682,7 @@ def get_platform_user_history(
                        CASE
                            WHEN LOWER(activity_type) = 'login' THEN
                                CASE LOWER(user_role)
-                                   WHEN 'headmaster' THEN 'Headmaster Dashboard'
+                                   WHEN 'headmaster' THEN 'Headmaster Dashboard'\n                                   WHEN 'school admin' THEN 'Admin Dashboard'
                                    WHEN 'faculty' THEN 'Faculty Dashboard'
                                    WHEN 'teacher' THEN 'Faculty Dashboard'
                                    WHEN 'student' THEN 'Student Dashboard'
@@ -635,7 +695,7 @@ def get_platform_user_history(
                        session_id, created_at
                 FROM public.sgs_user_activity_logs
                 WHERE user_id = :log_user_id
-                  AND LOWER(user_role) = :log_role
+                  AND LOWER(BTRIM(user_role)) = :log_role
                   AND created_at >= NOW() - make_interval(days => :days)
                 ORDER BY created_at DESC
                 LIMIT 500
@@ -723,6 +783,14 @@ def get_platform_user_counts(
                        AND LOWER(l.user_role) = 'parent'
 
                     WHERE p.record_status = 'Active'
+                      AND EXISTS (
+                          SELECT 1
+                          FROM public.sgs_parent_student_map psm
+                          JOIN public.sgs_student_master s
+                            ON s.student_id = psm.student_id
+                          WHERE psm.parent_id = p.parent_id
+                            AND s.record_status = 'Active'
+                      )
 
                     GROUP BY p.parent_id
                 ) x
@@ -784,6 +852,37 @@ def get_platform_user_counts(
                     WHERE LOWER(r.role_name) = 'headmaster'
                       AND u.is_active = TRUE
                       AND u.record_status = 'Active'
+
+                    GROUP BY u.user_id
+                ) x
+            """,
+            "admin": """
+                SELECT
+                    COUNT(*) AS total,
+                    COUNT(*) FILTER (WHERE logins > 0) AS active
+
+                FROM (
+                    SELECT
+                        u.user_id,
+
+                        COUNT(l.log_id) FILTER (
+                            WHERE LOWER(l.activity_type) = 'login'
+                              AND l.created_at >= NOW()
+                                  - make_interval(days => :days)
+                        ) AS logins
+
+                    FROM public.sgs_users_masters u
+
+                    JOIN public.sgs_role_response r
+                        ON r.role_id = u.role_id
+
+                    LEFT JOIN public.sgs_user_activity_logs l
+                        ON l.user_id = u.user_id::text
+                       AND LOWER(BTRIM(l.user_role)) = 'school admin'
+
+                    WHERE LOWER(BTRIM(r.role_name)) = 'admin'
+                      AND u.is_active = TRUE
+                      AND LOWER(BTRIM(u.record_status)) = 'active'
 
                     GROUP BY u.user_id
                 ) x
@@ -850,6 +949,7 @@ def get_platform_inactive_users(
             "faculty",
             "teacher",
             "headmaster",
+            "admin",
             "all"
         }:
             raise HTTPException(
@@ -860,7 +960,7 @@ def get_platform_inactive_users(
         if normalized_role == "all":
             combined = []
             total_count = 0
-            for child_role in ("student", "parent", "faculty", "headmaster"):
+            for child_role in ("student", "parent", "faculty", "headmaster", "admin"):
                 result = get_platform_inactive_users(
                     role=child_role,
                     class_name=class_name,
@@ -1066,10 +1166,13 @@ def get_platform_inactive_users(
 
                 LEFT JOIN public.sgs_user_activity_logs l
                     ON l.user_id = u.user_id::text
-                   AND LOWER(l.user_role) = 'headmaster'
+                   AND LOWER(BTRIM(l.user_role)) =
+                       CASE WHEN :normalized_role = 'admin'
+                            THEN 'school admin'
+                            ELSE 'headmaster' END
                    AND LOWER(l.activity_type) = 'login'
 
-                WHERE LOWER(r.role_name) = 'headmaster'
+                WHERE LOWER(BTRIM(r.role_name)) = :normalized_role
                   AND u.is_active = TRUE
                   AND u.record_status = 'Active'
 
@@ -1091,6 +1194,7 @@ def get_platform_inactive_users(
             text(paged_sql),
             {
                 "days": days,
+                "normalized_role": normalized_role,
                 "class_name": class_name,
                 "section": section,
                 "limit": limit,
